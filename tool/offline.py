@@ -23,15 +23,21 @@ def find(label, timeout=40, tap=False):
             continue
         root = ET.fromstring(shell('cat', '/sdcard/screen.xml'))
         nodes = list(root.iter('node'))
-        nodes.sort(key=lambda n: (n.get('clickable') != 'true', len(n.get('content-desc', ''))))
+        nodes.sort(key=lambda n: (n.get('class') != 'android.widget.TextView', n.get('clickable') != 'true', len(n.get('content-desc', ''))))
         for node in nodes:
             fields = [node.get(k, '').strip().lower() for k in ('content-desc','text','hint')]
-            if any(field == label.lower() or (label != 'Files' and label.lower() in field) for field in fields):
+            if (label == 'Label' and node.get('class') == 'android.widget.EditText') or any(field == label.lower() or (label != 'Files' and label.lower() in field) for field in fields):
                 if tap:
                     x, y, right, bottom = map(int, re.findall(r'\d+', node.get('bounds')))
-                    shell('input', 'tap', str((x + right) // 2), str((y + bottom) // 2))
+                    print('Selecting', label, node.get('class'), node.get('bounds'), flush=True)
+                    tap_y = (y + bottom) // 2
+                    if label == 'OfflineQR' and bottom-y > 220:
+                        tap_y = bottom-45
+                    shell('input', 'tap', str((x + right) // 2), str(tap_y))
                 return True
     if 'root' in locals():
+        print('Foreground', [l for l in shell('dumpsys', 'window').splitlines() if 'mCurrentFocus=' in l], flush=True)
+        print('Screen', ET.tostring(root, encoding='unicode')[:3200], flush=True)
         # CI runs only with a synthetic file in an ephemeral emulator.
         print([(n.get('class'), n.get('content-desc'), n.get('text'), n.get('resource-id'))
                for n in root.iter('node') if n.get('text') or n.get('content-desc')][:35],flush=True)
@@ -66,7 +72,11 @@ if not find('OfflineQR', timeout=10, tap=True):
         shell('input','tap','72','140')
     press('Downloads')
     press('OfflineQR')
-press('Label')
+if not find('Label',timeout=12,tap=True):
+    if 'documentsui' in shell('dumpsys','window','windows').split('mCurrentFocus=')[-1][:250]:
+        shell('input','keyevent','BACK')
+        press('OfflineQR')
+    press('Label')
 shell('input', 'text', 'OfflineTest')
 time.sleep(1)
 if 'mInputShown=true' in shell('dumpsys', 'input_method'):
