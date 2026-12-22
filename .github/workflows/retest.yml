@@ -33,7 +33,7 @@ jobs:
         run: |
           sudo chmod 666 /dev/kvm
           pip install 'qrcode[pil]==8.2'
-          python -c "import qrcode; qrcode.make('SimpanQR offline fixture').save('OfflineQR.png')"
+          python -c "import qrcode; qrcode.make('SimpanQR offline fixture').convert('RGB').save('OfflineQR.png')"
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34

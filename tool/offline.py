@@ -23,6 +23,8 @@ def find(label, timeout=40, tap=False):
             continue
         root = ET.fromstring(shell('cat', '/sdcard/screen.xml'))
         nodes = list(root.iter('node'))
+        if label == 'Label':
+            print('Picker result', [n.get('content-desc') for n in nodes if n.get('content-desc')][:10], flush=True)
         nodes.sort(key=lambda n: (n.get('class') != 'android.widget.TextView', n.get('clickable') != 'true', len(n.get('content-desc', ''))))
         for node in nodes:
             fields = [node.get(k, '').strip().lower() for k in ('content-desc','text','hint')]
@@ -72,14 +74,14 @@ if not find('OfflineQR', timeout=10, tap=True):
         shell('input','tap','72','140')
     press('Downloads')
     press('OfflineQR')
-if not find('Label',timeout=12,tap=True):
+if not find('Label',timeout=8,tap=True):
     if 'documentsui' in shell('dumpsys','window','windows').split('mCurrentFocus=')[-1][:250]:
         shell('input','keyevent','BACK')
         press('OfflineQR')
     press('Label')
 shell('input', 'text', 'OfflineTest')
 time.sleep(1)
-if 'mInputShown=true' in shell('dumpsys', 'input_method'):
+if re.search(r'(mInputShown|mIsInputViewShown|isInputViewShown)=true',shell('dumpsys','input_method')):
     shell('input', 'keyevent', 'BACK')
 press('Save')
 assert find('Share PNG')
