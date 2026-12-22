@@ -1,0 +1,83 @@
+"""Exercise the release APK on a fresh CI emulator. Never use a personal phone."""
+import re
+import subprocess
+import time
+import xml.etree.ElementTree as ET
+
+APP = 'my.simpan.simpanqr'
+
+
+def adb(*args):
+    return subprocess.check_output(['adb', *args], text=True, timeout=45).strip()
+
+
+def shell(*args):
+    return adb('shell', *args)
+
+
+def find(label, timeout=40, tap=False):
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        time.sleep(1)
+        if 'dumped' not in shell('uiautomator', 'dump', '/sdcard/screen.xml'):
+            continue
+        root = ET.fromstring(shell('cat', '/sdcard/screen.xml'))
+        for node in root.iter('node'):
+            desc = ' '.join(node.get(k, '') for k in ('content-desc', 'text', 'hint'))
+            if label.lower() in desc.lower():
+                if tap:
+                    x, y, right, bottom = map(int, re.findall(r'\d+', node.get('bounds')))
+                    shell('input', 'tap', str((x + right) // 2), str((y + bottom) // 2))
+                return True
+    return False
+
+
+def press(label):
+    if not find(label, tap=True):
+        raise RuntimeError('Missing control: ' + label)
+
+
+def launch():
+    shell('am', 'force-stop', APP)
+    shell('am', 'start', '-W', '-n', APP + '/.MainActivity')
+    time.sleep(4)
+
+
+assert shell('getprop', 'ro.kernel.qemu') == '1'
+assert 'Success' in adb('install', '-r', 'app-release.apk')
+shell('cmd', 'connectivity', 'airplane-mode', 'enable')
+shell('svc', 'wifi', 'disable')
+assert shell('settings', 'get', 'global', 'airplane_mode_on') == '1'
+adb('push', 'OfflineQR.png', '/sdcard/Download/OfflineQR.png')
+shell('am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE',
+      '-d', 'file:///sdcard/Download/OfflineQR.png')
+launch()
+assert find('Gallery')
+print('Cold launch passed in airplane mode', flush=True)
+press('Files')
+if not find('OfflineQR', timeout=10, tap=True):
+    press('Show roots')
+    press('Downloads')
+    press('OfflineQR')
+press('Label')
+shell('input', 'text', 'OfflineTest')
+time.sleep(1)
+if 'mInputShown=true' in shell('dumpsys', 'input_method'):
+    shell('input', 'keyevent', 'BACK')
+press('Save')
+assert find('Share PNG')
+print('Imported and saved a synthetic QR', flush=True)
+launch()
+assert find('OfflineTest')
+assert find('Share PNG')
+print('Encrypted wallet survived force-stop and restart', flush=True)
+press('Share PNG')
+time.sleep(4)
+assert 'ChooserActivity' in shell('dumpsys', 'activity', 'activities')
+shell('input', 'keyevent', 'BACK')
+assert find('OfflineTest')
+print('Native share sheet opened and cancelled offline', flush=True)
+providers = shell('dumpsys', 'appwidget')
+for provider in ['Wide', 'Large']:
+    assert APP + '.' + provider in providers or APP + '/.' + provider in providers
+print('Both widget providers registered', flush=True)

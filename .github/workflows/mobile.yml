@@ -55,3 +55,24 @@ jobs:
           name: SimpanQR
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
+  offline:
+    needs: mobile
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: SimpanQR
+      - name: Prepare synthetic fixture and emulator
+        run: |
+          sudo chmod 666 /dev/kvm
+          pip install 'qrcode[pil]==8.2'
+          python -c "import qrcode; qrcode.make('SimpanQR offline fixture').save('OfflineQR.png')"
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: python tool/offline.py
