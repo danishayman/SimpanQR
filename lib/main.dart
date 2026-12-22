@@ -28,6 +28,7 @@ class Wallet extends StatefulWidget {
 class _WalletState extends State<Wallet> with WidgetsBindingObserver {
   final navigator = GlobalKey<NavigatorState>();
   final messenger = GlobalKey<ScaffoldMessengerState>();
+  final search = TextEditingController();
   final auth = LocalAuthentication();
   List<CardData> cards = [];
   String query = '', sort = 'Custom', category = 'All';
@@ -59,6 +60,7 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    search.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -94,10 +96,20 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
     setState(() => authenticating = true);
     try {
       protected = await Vault.locked();
+      if (initial) {
+        final choice = await Vault.storage.read(key: 'theme');
+        mode =
+            ThemeMode.values.where((m) => m.name == choice).firstOrNull ??
+            ThemeMode.system;
+      }
       if (protected && (initial || !await authenticate())) return;
       if (!ready) {
         cards = await Vault.load();
-        await Vault.publish(cards);
+        try {
+          await Vault.publish(cards);
+        } catch (_) {
+          notify('Widgets unavailable. Check App Group configuration.');
+        }
         ready = true;
       }
       if (hidden && protected) return;
@@ -252,6 +264,7 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
       if (entry != null) {
         await save([...cards, entry]);
         active = entry.id;
+        search.clear();
         query = '';
         category = 'All';
         stars = false;
@@ -263,18 +276,26 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
     await compute(verify, c.code);
     await gate?.future;
     final size = MediaQuery.sizeOf(page);
-    await SharePlus.instance.share(
-      ShareParams(
-        files: [XFile.fromData(c.code.png, mimeType: 'image/png')],
-        fileNameOverrides: ['SimpanQR.png'],
-        sharePositionOrigin: Rect.fromLTWH(
-          size.width / 2,
-          size.height / 2,
-          1,
-          1,
+    final temp = await Directory.systemTemp.createTemp('simpanqr-');
+    final file = File('${temp.path}/SimpanQR.png');
+    try {
+      await file.writeAsBytes(c.code.png, flush: true);
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(file.path, mimeType: 'image/png')],
+          fileNameOverrides: ['SimpanQR.png'],
+          sharePositionOrigin: Rect.fromLTWH(
+            size.width / 2,
+            size.height / 2,
+            1,
+            1,
+          ),
         ),
-      ),
-    );
+      );
+    } finally {
+      if (await file.exists()) await file.delete();
+      if (await temp.exists()) await temp.delete();
+    }
   }
 
   Future<void> transfer(bool reading) async {
@@ -421,6 +442,7 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
     switch (action) {
       case 'Theme':
         setState(() => mode = ThemeMode.values[(mode.index + 1) % 3]);
+        await Vault.storage.write(key: 'theme', value: mode.name);
       case 'Enable lock':
       case 'Disable lock':
         if (await authenticate()) {
@@ -478,7 +500,7 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
                   ])
                     PopupMenuItem(
                       value: s,
-                      child: Text(s == 'Theme' ? 'Theme � ${mode.name}' : s),
+                      child: Text(s == 'Theme' ? 'Theme · ${mode.name}' : s),
                     ),
                 ],
           ),
@@ -497,9 +519,7 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
                     children: [
                       if (cards.isNotEmpty) ...[
                         TextField(
-                          key: ValueKey(
-                            query.isEmpty && current == null && cards.isEmpty,
-                          ),
+                          controller: search,
                           decoration: InputDecoration(
                             hintText: 'Search wallet',
                             filled: true,
@@ -535,7 +555,7 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
                           child: Row(
                             children: [
                               FilterChip(
-                                label: const Text('? Favorites'),
+                                label: const Text('★ Favorites'),
                                 selected: stars,
                                 onSelected: (v) => setState(() => stars = v),
                               ),

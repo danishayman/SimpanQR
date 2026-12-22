@@ -147,7 +147,7 @@ Future<CardData?> editor(
                   children: [
                     if (duplicate != null)
                       Text(
-                        'Possible duplicate of "$duplicate". Save a separate copy?',
+                        'Possible duplicate of “$duplicate”. Save a separate copy?',
                       ),
                     Center(child: qrImage(card, size: 130)),
                     ExpansionTile(

@@ -28,12 +28,19 @@ jobs:
         if: always() && runner.os == 'Linux'
       - run: flutter build apk --release
         if: always() && runner.os == 'Linux'
+      - name: Verify Android release permissions
+        if: runner.os == 'Linux'
+        run: |
+          apk=build/app/outputs/flutter-apk/app-release.apk
+          aapt=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)
+          "$aapt" dump permissions "$apk" | tee permissions.txt
+          if grep -q 'android.permission.INTERNET' permissions.txt; then exit 1; fi
+          sha256sum "$apk"
       - run: flutter build ios --release --no-codesign
         if: runner.os == 'macOS'
       - uses: actions/upload-artifact@v4
-        if: always() && runner.os == 'Linux'
+        if: success() && runner.os == 'Linux'
         with:
           name: SimpanQR
-          path: |
-            build/app/outputs/flutter-apk/app-release.apk
-            pubspec.lock
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error

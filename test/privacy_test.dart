@@ -1,0 +1,92 @@
+import 'dart:typed_data';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:simpanqr/main.dart';
+import 'package:simpanqr/scanner/scan.dart';
+import 'package:simpanqr/vault/vault.dart';
+import 'package:simpanqr/wallet/design.dart';
+import 'scan_test.dart' show sample;
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final bus = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  tearDown(() => bus.setMockMethodCallHandler(bridge, null));
+  testWidgets('locked startup never asks for wallet or widget data', (
+    tester,
+  ) async {
+    FlutterSecureStorage.setMockInitialValues({'lock': 'yes'});
+    final calls = <String>[];
+    bus.setMockMethodCallHandler(bridge, (call) async {
+      calls.add(call.method);
+      return null;
+    });
+    await tester.pumpWidget(const Wallet());
+    await tester.pumpAndSettle();
+    expect(find.text('Unlock SimpanQR'), findsOneWidget);
+    expect(find.text('Gallery'), findsNothing);
+    expect(calls, isEmpty);
+  });
+  test(
+    'widget channel excludes private entries and clears revoked data',
+    () async {
+      final calls = <MethodCall>[];
+      bus.setMockMethodCallHandler(bridge, (call) async {
+        calls.add(call);
+        return null;
+      });
+      final c = CardData(
+        SymbolData(Uint8List.fromList([3]), 'sensitive', 'secret'),
+        'Name',
+        'Group',
+        0,
+      );
+      await Vault.publish([
+        c,
+        c.update(lists: [1, 2]),
+      ]);
+      expect(calls.single.arguments, [
+        {
+          'lists': [1, 2],
+          'png': [3],
+        },
+      ]);
+      await Vault.publish([c]);
+      expect(calls.last.arguments, isEmpty);
+      await Vault.publish([]);
+      expect(calls.last.arguments, isEmpty);
+    },
+  );
+  testWidgets('narrow card at double font size has labeled controls', (
+    tester,
+  ) async {
+    final png = renderGrid(sample('a'));
+    final card = CardData(
+      SymbolData(png, '', ''),
+      'A long but readable name',
+      'Shopping',
+      0,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+          child: Center(
+            child: SizedBox(
+              width: 270,
+              height: 310,
+              child: WalletCard(card, () {}, () {}),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.byTooltip('Favorite'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel('QR for A long but readable name'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+}

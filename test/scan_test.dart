@@ -5,9 +5,17 @@ import 'package:simpanqr/scanner/scan.dart';
 import 'package:zxing_lib/common.dart';
 import 'package:image/image.dart' as im;
 
-BitMatrix sample(String data) {
+BitMatrix sample(Object data) {
   final qr = QrImage(
-    QrCode.fromData(data: data, errorCorrectLevel: QrErrorCorrectLevel.M),
+    data is Uint8List
+        ? QrCode.fromUint8List(
+          data: data,
+          errorCorrectLevel: QrErrorCorrectLevel.M,
+        )
+        : QrCode.fromData(
+          data: data as String,
+          errorCorrectLevel: QrErrorCorrectLevel.M,
+        ),
   );
   final grid = BitMatrix(qr.moduleCount);
   for (var y = 0; y < grid.width; y++) {
@@ -19,6 +27,17 @@ BitMatrix sample(String data) {
 }
 
 void main() {
+  test('binary, mixed Unicode, NUL, percent escapes and CRLF survive', () {
+    for (final value in [
+      Uint8List.fromList([0, 255, 128, 13, 10, 0, 27]),
+      'A\u0000你好🌱%2F \r\n',
+      'BEGIN:VCARD\r\nFN:Test\r\nEND:VCARD',
+    ]) {
+      final grid = sample(value);
+      final code = scan(renderGrid(grid)).single;
+      expect(code.words, decodeGrid(grid).$1);
+    }
+  });
   test('malformed or oversized input is rejected', () {
     for (final data in [
       Uint8List(0),
