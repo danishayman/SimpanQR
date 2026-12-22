@@ -1,0 +1,51 @@
+import 'dart:typed_data';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:qr/qr.dart';
+import 'package:simpanqr/scanner/scan.dart';
+import 'package:zxing_lib/common.dart';
+import 'package:image/image.dart' as im;
+
+BitMatrix sample(String data) {
+  final qr = QrImage(
+    QrCode.fromData(data: data, errorCorrectLevel: QrErrorCorrectLevel.M),
+  );
+  final grid = BitMatrix(qr.moduleCount);
+  for (var y = 0; y < grid.width; y++) {
+    for (var x = 0; x < grid.width; x++) {
+      if (qr.isDark(y, x)) grid.set(x, y);
+    }
+  }
+  return grid;
+}
+
+void main() {
+  test('malformed or oversized input is rejected', () {
+    for (final data in [
+      Uint8List(0),
+      Uint8List.fromList([137, 1, 2]),
+      Uint8List(21000000),
+    ]) {
+      expect(() => scan(data), throwsA(anything));
+    }
+  });
+  test('two symbols survive extraction with their original data codewords', () {
+    final a = sample('  WIFI:T:WPA;S:abc;P:xyz;;\r\n');
+    final b = sample('https://example.org/?x=%00&a=1');
+    final sheet = im.Image(width: 1600, height: 850);
+    im.fill(sheet, color: im.ColorRgb8(255, 255, 255));
+    im.compositeImage(sheet, readImage(renderGrid(a)), dstX: 30, dstY: 20);
+    im.compositeImage(sheet, readImage(renderGrid(b)), dstX: 830, dstY: 20);
+    final found = scan(im.encodePng(sheet));
+    expect(
+      found.map((s) => s.words),
+      unorderedEquals([decodeGrid(a).$1, decodeGrid(b).$1]),
+    );
+    for (final s in found) {
+      verify(s);
+    }
+    expect(
+      () => verify(SymbolData(found.first.png, 'wrong', '')),
+      throwsFormatException,
+    );
+  });
+}

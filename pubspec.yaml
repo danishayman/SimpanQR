@@ -1,0 +1,22 @@
+name: simpanqr
+description: A private offline wallet for QR codes.
+publish_to: none
+version: 1.0.0+1
+environment:
+  sdk: '>=3.7.0 <4.0.0'
+dependencies:
+  flutter:
+    sdk: flutter
+  cryptography: 2.7.0
+  flutter_secure_storage: 9.2.4
+  local_auth: 2.3.0
+  share_plus: 11.1.0
+  file_picker: 10.3.3
+  image: 4.5.4
+  zxing_lib: 1.1.4
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  qr: 3.0.2
+flutter:
+  uses-material-design: true
