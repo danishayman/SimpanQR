@@ -22,13 +22,19 @@ def find(label, timeout=40, tap=False):
         if 'dumped' not in shell('uiautomator', 'dump', '/sdcard/screen.xml'):
             continue
         root = ET.fromstring(shell('cat', '/sdcard/screen.xml'))
-        for node in root.iter('node'):
-            desc = ' '.join(node.get(k, '') for k in ('content-desc', 'text', 'hint'))
-            if label.lower() in desc.lower():
+        nodes = list(root.iter('node'))
+        nodes.sort(key=lambda n: (n.get('clickable') != 'true', len(n.get('content-desc', ''))))
+        for node in nodes:
+            fields = [node.get(k, '').strip().lower() for k in ('content-desc','text','hint')]
+            if any(field == label.lower() or (label != 'Files' and label.lower() in field) for field in fields):
                 if tap:
                     x, y, right, bottom = map(int, re.findall(r'\d+', node.get('bounds')))
                     shell('input', 'tap', str((x + right) // 2), str((y + bottom) // 2))
                 return True
+    if 'root' in locals():
+        # CI runs only with a synthetic file in an ephemeral emulator.
+        print([(n.get('class'), n.get('content-desc'), n.get('text'), n.get('resource-id'))
+               for n in root.iter('node') if n.get('text') or n.get('content-desc')][:35],flush=True)
     return False
 
 
@@ -56,7 +62,8 @@ assert find('Gallery')
 print('Cold launch passed in airplane mode', flush=True)
 press('Files')
 if not find('OfflineQR', timeout=10, tap=True):
-    press('Show roots')
+    if not find('Show roots',timeout=4,tap=True):
+        shell('input','tap','72','140')
     press('Downloads')
     press('OfflineQR')
 press('Label')

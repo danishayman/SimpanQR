@@ -1,0 +1,43 @@
+name: Repeat Android smoke test
+on:
+  push:
+    branches: [main]
+    paths: ['tool/offline.py', '.github/workflows/retest.yml']
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Mobile workflow run with the APK to test
+        required: true
+permissions:
+  actions: read
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - id: release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=SimpanQR" --jq '[.artifacts[] | select(.expired == false and .workflow_run.head_branch == "main")][0].workflow_run.id')
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        with:
+          name: SimpanQR
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.run_id || steps.release.outputs.id }}
+      - name: Prepare synthetic fixture and emulator
+        run: |
+          sudo chmod 666 /dev/kvm
+          pip install 'qrcode[pil]==8.2'
+          python -c "import qrcode; qrcode.make('SimpanQR offline fixture').save('OfflineQR.png')"
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: python tool/offline.py
