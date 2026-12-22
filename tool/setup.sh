@@ -5,7 +5,7 @@ base="$(mktemp -d)"
 flutter create --no-pub --org my.simpan --project-name simpanqr --platforms=android,ios "$base/simpanqr"
 for os in android ios; do
   mkdir -p "$os"
-  cp -Rn "$base/simpanqr/$os/." "$os/"
+  rsync -a --ignore-existing "$base/simpanqr/$os/" "$os/"
 done
 flutter pub get
 if [[ "$(uname)" == Darwin ]]; then
