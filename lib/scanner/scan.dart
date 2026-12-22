@@ -41,9 +41,9 @@ BitMatrix threshold(im.Image image) {
   var i = 0;
   for (final p in image) {
     gray[i++] =
-        (255 * (1 - p.alphaNormalized) +
+        (255 * (1 - p.aNormalized) +
                 255 *
-                    p.alphaNormalized *
+                    p.aNormalized *
                     (p.rNormalized + 2 * p.gNormalized + p.bNormalized) /
                     4)
             .round();
