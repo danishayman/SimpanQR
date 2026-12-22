@@ -35,20 +35,11 @@ jobs:
         run: |
           set -euo pipefail
           gh api "repos/$GH_REPO/compare/$SOURCE...$GITHUB_SHA" --jq '.files[].filename' > changes.txt
-          if grep -Ev '^(releases/v1\.1\.0\.md|\.github/workflows/release\.yml) view v1.1.0 >/dev/null 2>&1; then
+          if grep -Fxv -e releases/v1.1.0.md -e .github/workflows/release.yml changes.txt; then exit 1; fi
+          if ! gh release view v1.1.0 >/dev/null 2>&1; then
             gh release create v1.1.0 "$APK" SHA256SUMS.txt --target "$GITHUB_SHA" --title "SimpanQR v1.1.0 · My QR codes and Others" --notes-file notes.md
           fi
           test "$(gh api "repos/$GH_REPO/commits/v1.1.0" --jq .sha)" = "$GITHUB_SHA"
-          gh release view v1.1.0 --json url,isDraft,assets --jq '.url, .isDraft, (.assets[] | .url)'
-          gh release download v1.1.0 -D published -p "$APK" -p SHA256SUMS.txt
-          cmp SHA256SUMS.txt published/SHA256SUMS.txt
-          cd published
-          sha256sum -c SHA256SUMS.txt
- changes.txt; then exit 1; fi
-          if ! gh release view v1.1.0 >/dev/null 2>&1; then
-            gh release create v1.1.0 "$APK" SHA256SUMS.txt --target "$SOURCE" --title "SimpanQR v1.1.0 · My QR codes and Others" --notes-file notes.md
-          fi
-          test "$(gh api "repos/$GH_REPO/commits/v1.1.0" --jq .sha)" = "$SOURCE"
           gh release view v1.1.0 --json url,isDraft,assets --jq '.url, .isDraft, (.assets[] | .url)'
           gh release download v1.1.0 -D published -p "$APK" -p SHA256SUMS.txt
           cmp SHA256SUMS.txt published/SHA256SUMS.txt
