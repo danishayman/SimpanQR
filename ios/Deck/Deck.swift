@@ -82,6 +82,8 @@ struct DeckView: View {
         layout {
             if let data = entry.png, let image = UIImage(data: data) {
                 Image(uiImage: image).interpolation(.none).resizable().scaledToFit()
+                    .overlay(Color(red:214.0/255,green:0,blue:98.0/255).blendMode(.lighten))
+                    .compositingGroup()
                     .accessibilityLabel("QR code").privacySensitive()
             } else { Image(systemName: "wallet.pass").font(.largeTitle) }
             VStack {

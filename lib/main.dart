@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 import 'scanner/scan.dart';
 import 'vault/vault.dart';
 import 'wallet/design.dart';
+import 'wallet/banks.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -310,13 +311,14 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
   }
 
   Future<void> share(CardData c) async {
-    await compute(verify, c.code);
+    final png = await shareImage(c);
+    await compute(verify, SymbolData(png, c.code.words, c.code.text));
     await gate?.future;
     final size = MediaQuery.sizeOf(page);
     final temp = await Directory.systemTemp.createTemp('simpanqr-');
     final file = File('${temp.path}/SimpanQR.png');
     try {
-      await file.writeAsBytes(c.code.png, flush: true);
+      await file.writeAsBytes(png, flush: true);
       await SharePlus.instance.share(
         ShareParams(
           files: [XFile(file.path, mimeType: 'image/png')],
@@ -414,9 +416,9 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
               (c) =>
                   (!stars || c.favorite) &&
                   (category == 'All' || category == c.category) &&
-                  '${c.label} ${c.category}'.toLowerCase().contains(
-                    query.toLowerCase(),
-                  ),
+                  '${c.label} ${c.category} ${c.bank} ${c.displayName}'
+                      .toLowerCase()
+                      .contains(query.toLowerCase()),
             )
             .toList();
     if (sort == 'Name')
@@ -455,9 +457,14 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
                         for (final c in order)
                           ListTile(
                             key: ValueKey(c.id),
-                            leading: Icon(Icons.wallet, color: inks[c.color]),
+                            leading: Icon(
+                              Icons.wallet,
+                              color: styleFor(c).start,
+                            ),
                             title: Text(c.label),
-                            subtitle: Text(c.category),
+                            subtitle: Text(
+                              c.bank.isEmpty ? c.category : c.bank,
+                            ),
                             trailing: ReorderableDragStartListener(
                               index: order.indexOf(c),
                               child: const Icon(Icons.drag_handle),

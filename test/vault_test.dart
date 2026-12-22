@@ -50,13 +50,20 @@ void main() {
       const phrase = 'correct horse battery sample';
       final bytes = await backup((
         [
-          entry.update(section: Section.others, lists: [1]),
+          entry.update(
+            section: Section.others,
+            lists: [1],
+            bank: 'RHB',
+            displayName: 'Sample Name',
+          ),
         ],
         phrase,
       ));
       final copy = (await restore((bytes, phrase))).single;
       expect(copy.playlists, isEmpty);
       expect(copy.section, Section.others);
+      expect(copy.bank, 'RHB');
+      expect(copy.displayName, 'Sample Name');
       expect(copy.code.words, entry.code.words);
       await expectLater(
         restore((bytes, 'incorrect')),

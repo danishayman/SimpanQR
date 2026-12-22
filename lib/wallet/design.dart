@@ -2,21 +2,25 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../vault/vault.dart';
 
-const inks = [
-  Color(0xff075750),
-  Color(0xff2144ac),
-  Color(0xff841d4b),
-  Color(0xff573499),
-  Color(0xff914113),
-  Color(0xff20314c),
-];
-Widget qrImage(CardData item, {double? size}) => Image.memory(
-  item.code.png,
+import 'banks.dart';
+
+Widget qrImage(CardData item, {double? size}) => Container(
   width: size,
   height: size,
-  fit: BoxFit.contain,
-  filterQuality: FilterQuality.none,
-  semanticLabel: 'QR for ${item.label}',
+  decoration: BoxDecoration(
+    borderRadius: BorderRadius.circular(12),
+    color: pink,
+  ),
+  padding: const EdgeInsets.all(5),
+  child: Image.memory(
+    item.code.png,
+    fit: BoxFit.contain,
+    filterQuality: FilterQuality.none,
+    color: pink,
+    colorBlendMode: BlendMode.lighten,
+    semanticLabel:
+        'QR for ${item.displayName.isEmpty ? item.label : item.displayName}',
+  ),
 );
 
 class WalletCard extends StatelessWidget {
@@ -25,100 +29,157 @@ class WalletCard extends StatelessWidget {
   final VoidCallback onOpen, onStar;
   @override
   Widget build(BuildContext context) {
-    final tone = inks[card.color];
+    final style = styleFor(card);
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 5),
       clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(28),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [tone, Color.lerp(tone, Colors.black, .53)!],
-        ),
-      ),
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          onTap: onOpen,
-          child: Stack(
-            children: [
-              for (int i = 0; i < 9; i++)
-                Positioned(
-                  right: -160 + i * 10.0,
-                  bottom: -160 + i * 7.0,
-                  child: Container(
-                    width: 360,
-                    height: 360,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white12),
-                    ),
-                  ),
-                ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 10, 12, 16),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        const Icon(Icons.wallet_outlined, color: Colors.white),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            card.category,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              letterSpacing: 1,
-                            ),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(28)),
+      child: CustomPaint(
+        painter: Backdrop(style),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: onOpen,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 6, 12, 14),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        style.name.isEmpty
+                            ? Icons.wallet_outlined
+                            : Icons.account_balance_rounded,
+                        color: style.ink,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: Text(
+                          style.name.isEmpty ? card.category : style.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: style.ink,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 17,
                           ),
-                        ),
-                        IconButton(
-                          tooltip: card.favorite ? 'Unfavorite' : 'Favorite',
-                          onPressed: onStar,
-                          icon: Icon(
-                            card.favorite
-                                ? Icons.star_rounded
-                                : Icons.star_border_rounded,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ],
-                    ),
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.all(6),
-                        child: AspectRatio(
-                          aspectRatio: 1,
-                          child: qrImage(card),
                         ),
                       ),
+                      IconButton(
+                        tooltip: card.favorite ? 'Unfavorite' : 'Favorite',
+                        onPressed: onStar,
+                        icon: Icon(
+                          card.favorite
+                              ? Icons.star_rounded
+                              : Icons.star_border_rounded,
+                          color: style.ink,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Expanded(
+                    child: Center(
+                      child: AspectRatio(aspectRatio: 1, child: qrImage(card)),
                     ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            card.label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 21,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
-                            ),
+                  ),
+                  if (card.displayName.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        card.displayName,
+                        style: TextStyle(
+                          color: style.ink,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          card.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: card.displayName.isEmpty ? 19 : 13,
+                            fontWeight: FontWeight.w600,
+                            color: style.ink,
                           ),
                         ),
-                        const Icon(Icons.open_in_full, color: Colors.white70),
-                      ],
-                    ),
-                  ],
+                      ),
+                      Icon(Icons.open_in_full, size: 18, color: style.ink),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class DisplayPanel extends StatelessWidget {
+  const DisplayPanel(this.item, {super.key, this.compact = false});
+  final CardData item;
+  final bool compact;
+  @override
+  Widget build(BuildContext context) {
+    final style = styleFor(item);
+    return CustomPaint(
+      painter: compact ? Backdrop(style) : null,
+      child: Padding(
+        padding: EdgeInsets.all(compact ? 12 : 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (style.name.isNotEmpty)
+              Padding(
+                padding: EdgeInsets.only(bottom: compact ? 8 : 24),
+                child: Text(
+                  style.name,
+                  style: TextStyle(
+                    color: style.ink,
+                    fontSize: compact ? 16 : 30,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -.4,
+                  ),
+                  textAlign: TextAlign.center,
                 ),
               ),
-            ],
-          ),
+            Center(
+              child:
+                  compact
+                      ? qrImage(item, size: 96)
+                      : ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 560),
+                        child: AspectRatio(
+                          aspectRatio: 1,
+                          child: qrImage(item),
+                        ),
+                      ),
+            ),
+            if (item.displayName.isNotEmpty)
+              Padding(
+                padding: EdgeInsets.only(top: compact ? 8 : 22),
+                child: Text(
+                  item.displayName,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: style.ink,
+                    fontSize: compact ? 14 : 22,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
     );
@@ -153,6 +214,7 @@ Future<CardData?> editor(
 }) {
   var label = card.label, category = card.category, color = card.color;
   var section = card.section;
+  var bank = card.bank, displayName = card.displayName;
   final selected = card.playlists.toSet();
   return showDialog<CardData>(
     context: context,
@@ -184,7 +246,85 @@ Future<CardData?> editor(
                       const Text(
                         'Moving this code clears widget access. Select playlists below to allow it again.',
                       ),
-                    Center(child: qrImage(card, size: 110)),
+                    const SizedBox(height: 12),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: DisplayPanel(
+                        card.update(
+                          bank: bank,
+                          displayName: displayName.trim(),
+                          shade: color,
+                        ),
+                        compact: true,
+                      ),
+                    ),
+                    TextFormField(
+                      initialValue: label,
+                      maxLength: 40,
+                      decoration: InputDecoration(
+                        labelText: 'Label',
+                        helperText: 'Private wallet label',
+                        hintText:
+                            section == Section.others
+                                ? 'Name or nickname'
+                                : null,
+                      ),
+                      onChanged: (s) => refresh(() => label = s),
+                    ),
+                    TextFormField(
+                      initialValue: displayName,
+                      maxLength: 80,
+                      decoration: const InputDecoration(
+                        labelText: 'Display name',
+                        hintText: 'Optional',
+                        helperText:
+                            'Visible in fullscreen and shared PNGs. Does not change the recipient.',
+                        helperMaxLines: 4,
+                      ),
+                      onChanged: (value) => refresh(() => displayName = value),
+                    ),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Bank or e-wallet'),
+                      subtitle: Text(bank.isEmpty ? 'Custom color' : bank),
+                      leading: const Icon(Icons.account_balance_outlined),
+                      trailing: const Icon(Icons.expand_more),
+                      onTap: () async {
+                        FocusScope.of(ctx).unfocus();
+                        final value = await chooseBank(ctx, bank);
+                        if (value != null && ctx.mounted)
+                          refresh(() => bank = value);
+                      },
+                    ),
+                    TextFormField(
+                      initialValue: category,
+                      maxLength: 24,
+                      decoration: const InputDecoration(labelText: 'Category'),
+                      onChanged: (s) => category = s,
+                    ),
+                    if (bank.isEmpty)
+                      Wrap(
+                        children: [
+                          for (var i = 0; i < inks.length; i++)
+                            IconButton(
+                              tooltip:
+                                  [
+                                    'Jade',
+                                    'Blue',
+                                    'Berry',
+                                    'Violet',
+                                    'Copper',
+                                    'Slate',
+                                  ][i],
+                              onPressed: () => refresh(() => color = i),
+                              icon: Icon(
+                                i == color ? Icons.check_circle : Icons.circle,
+                                color: inks[i],
+                                size: 32,
+                              ),
+                            ),
+                        ],
+                      ),
                     ExpansionTile(
                       title: const Text('Decoded preview'),
                       children: [
@@ -194,46 +334,6 @@ Future<CardData?> editor(
                               : card.code.text,
                           textDirection: TextDirection.ltr,
                         ),
-                      ],
-                    ),
-                    TextFormField(
-                      initialValue: label,
-                      maxLength: 40,
-                      decoration: InputDecoration(
-                        labelText: 'Label',
-                        hintText:
-                            section == Section.others
-                                ? 'Name or nickname'
-                                : null,
-                      ),
-                      onChanged: (s) => refresh(() => label = s),
-                    ),
-                    TextFormField(
-                      initialValue: category,
-                      maxLength: 24,
-                      decoration: const InputDecoration(labelText: 'Category'),
-                      onChanged: (s) => category = s,
-                    ),
-                    Wrap(
-                      children: [
-                        for (var i = 0; i < inks.length; i++)
-                          IconButton(
-                            tooltip:
-                                [
-                                  'Jade',
-                                  'Blue',
-                                  'Berry',
-                                  'Violet',
-                                  'Copper',
-                                  'Slate',
-                                ][i],
-                            onPressed: () => refresh(() => color = i),
-                            icon: Icon(
-                              i == color ? Icons.check_circle : Icons.circle,
-                              color: inks[i],
-                              size: 32,
-                            ),
-                          ),
                       ],
                     ),
                     const Divider(),
@@ -273,6 +373,8 @@ Future<CardData?> editor(
                               ctx,
                               card.update(
                                 name: label.trim(),
+                                bank: bank,
+                                displayName: displayName.trim(),
                                 section: section,
                                 group:
                                     category.trim().isEmpty
@@ -325,39 +427,36 @@ class _PresentationState extends State<Presentation>
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: Colors.white,
-    body: SafeArea(
-      child: Column(
-        children: [
-          Align(
-            alignment: Alignment.centerRight,
-            child: IconButton(
-              tooltip: 'Close',
-              color: Colors.black,
-              onPressed: () => Navigator.pop(context),
-              icon: const Icon(Icons.close),
-            ),
-          ),
-          Expanded(
-            child: Center(
-              child: qrImage(
-                widget.item,
-                size: MediaQuery.sizeOf(context).shortestSide,
+  Widget build(BuildContext context) {
+    final style = styleFor(widget.item);
+    return Scaffold(
+      backgroundColor: style.start,
+      body: CustomPaint(
+        painter: Backdrop(style),
+        child: SafeArea(
+          child: Column(
+            children: [
+              Align(
+                alignment: Alignment.centerRight,
+                child: IconButton(
+                  tooltip: 'Close',
+                  color: style.ink,
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.close),
+                ),
               ),
-            ),
+              Expanded(
+                child: Center(
+                  child: SingleChildScrollView(
+                    child: DisplayPanel(widget.item),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 48),
+            ],
           ),
-          Padding(
-            padding: const EdgeInsets.all(18),
-            child: Text(
-              widget.item.label,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 22, color: Colors.black),
-            ),
-          ),
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

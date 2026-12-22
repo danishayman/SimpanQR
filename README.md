@@ -4,6 +4,12 @@ A Flutter wallet for standard QR codes. No account, server, analytics, ads or pa
 
 [Download the latest Android APK from Releases](https://github.com/danishayman/SimpanQR/releases/latest)
 
+## Bank designs and names
+
+In either wallet section, choose **Bank or e-wallet** when adding or editing a card. Search for your provider or choose **Custom color**. The 24 presets are original SimpanQR designs. They do not indicate bank endorsement or verify who owns a QR code.
+
+Use **Label** for a private nickname. **Display name** is optional and visible under the QR in the wallet, fullscreen view and exported PNG. Leave it blank to omit your name. On home-screen widgets only the opted-in QR image appears. The bank and display name never change the encoded recipient. Always verify the recipient in your banking app before confirming a payment.
+
 ## Using the wallet
 
 - **My QR codes** holds your personal cards. **Others** keeps codes for people you pay often. Choose the section before importing, use a name as the label and star frequent contacts. Search, favorites, categories and manual reordering stay within the current section.

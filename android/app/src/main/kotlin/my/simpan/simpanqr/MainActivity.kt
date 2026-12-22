@@ -109,7 +109,11 @@ open class Deck : AppWidgetProvider() {
         view.setTextViewText(R.id.list,if(images.isEmpty()) "$name · Empty" else "$name · ${index+1}/${images.size}")
         val png = images.getOrNull(index)
         if(png==null) view.setImageViewResource(R.id.code,R.drawable.wallet)
-        else view.setImageViewBitmap(R.id.code,BitmapFactory.decodeByteArray(png,0,png.size))
+        else {
+            val bitmap = BitmapFactory.decodeByteArray(png,0,png.size,BitmapFactory.Options().apply { inMutable = true })
+            android.graphics.Canvas(bitmap).drawColor(0xffd60062.toInt(), android.graphics.PorterDuff.Mode.LIGHTEN)
+            view.setImageViewBitmap(R.id.code,bitmap)
+        }
         for((button,event) in mapOf(R.id.list to "list",R.id.prev to "prev",R.id.next to "next")) {
             val intent = Intent(c,javaClass).setAction(event).putExtra("id",id)
             view.setOnClickPendingIntent(button,PendingIntent.getBroadcast(c,id,intent,PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))

@@ -22,7 +22,7 @@ enum Section {
 
 class CardData {
   final Section section;
-  final String id, label, category;
+  final String id, label, category, bank, displayName;
   final SymbolData code;
   final int color, created;
   final bool favorite;
@@ -35,6 +35,8 @@ class CardData {
     String? id,
     int? created,
     this.favorite = false,
+    this.bank = '',
+    this.displayName = '',
     this.section = Section.mine,
     this.playlists = const [],
   }) : id = id ?? base64UrlEncode(randomBytes(12)),
@@ -42,6 +44,8 @@ class CardData {
   CardData update({
     String? name,
     String? group,
+    String? bank,
+    String? displayName,
     int? shade,
     bool? star,
     Section? section,
@@ -54,6 +58,8 @@ class CardData {
     id: id,
     created: created,
     favorite: star ?? favorite,
+    bank: bank ?? this.bank,
+    displayName: displayName ?? this.displayName,
     section: section ?? this.section,
     playlists:
         lists ?? (section != null && section != this.section ? [] : playlists),
@@ -61,6 +67,8 @@ class CardData {
   Map<String, dynamic> toJson() => {
     'id': id,
     'name': label,
+    'bank': bank,
+    'displayName': displayName,
     'group': category,
     'shade': color,
     'star': favorite,
@@ -80,11 +88,15 @@ class CardData {
       id: m['id'],
       created: m['created'],
       favorite: m['star'],
+      bank: m['bank'] ?? '',
+      displayName: m['displayName'] ?? '',
       section: Section.values.byName(m['section'] ?? 'mine'),
       playlists: restoring ? [] : List<int>.from(m['lists']),
     );
     if (card.label.trim().isEmpty ||
         card.label.length > 80 ||
+        card.bank.length > 40 ||
+        card.displayName.length > 240 ||
         card.category.length > 48 ||
         card.color < 0 ||
         card.color >= 6 ||
@@ -103,6 +115,8 @@ class CardData {
         id: card.id,
         created: card.created,
         favorite: card.favorite,
+        bank: card.bank,
+        displayName: card.displayName,
         section: card.section,
       );
     }
