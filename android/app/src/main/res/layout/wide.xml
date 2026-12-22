@@ -1,0 +1,8 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:orientation="horizontal" android:padding="8dp" android:background="@drawable/panel">
+<ImageView android:id="@+id/code" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:scaleType="fitCenter" android:contentDescription="Playlist QR"/>
+<LinearLayout android:orientation="vertical" android:gravity="center" android:layout_width="134dp" android:layout_height="wrap_content">
+<TextView android:id="@+id/list" android:textColor="#70F3C3" android:gravity="center" android:layout_width="match_parent" android:layout_height="48dp" android:text="Daily"/>
+<LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content">
+<TextView android:id="@+id/prev" android:layout_width="56dp" android:layout_height="48dp" android:textSize="26sp" android:gravity="center" android:textColor="#FFFFFF" android:contentDescription="Previous QR" android:text="‹"/>
+<TextView android:id="@+id/next" android:layout_width="56dp" android:layout_height="48dp" android:textSize="26sp" android:gravity="center" android:textColor="#FFFFFF" android:contentDescription="Next QR" android:text="›"/>
+</LinearLayout></LinearLayout></LinearLayout>
