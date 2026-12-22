@@ -34,8 +34,14 @@ void main() {
       'BEGIN:VCARD\r\nFN:Test\r\nEND:VCARD',
     ]) {
       final grid = sample(value);
-      final code = scan(renderGrid(grid)).single;
-      expect(code.words, decodeGrid(grid).$1);
+      final original = decodeGrid(grid).$1;
+      final result = scan(renderGrid(grid));
+      expect(
+        result,
+        hasLength(1),
+        reason: 'Fixture type ${value.runtimeType}, width ${grid.width}',
+      );
+      expect(result.single.words, original);
     }
   });
   test('malformed or oversized input is rejected', () {

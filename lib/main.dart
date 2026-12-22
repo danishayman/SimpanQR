@@ -174,7 +174,7 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
   Future<Uint8List?> pick(bool gallery) async {
     final file = await FilePicker.platform.pickFiles(
       type: gallery ? FileType.image : FileType.any,
-      allowCompression: false,
+      compressionQuality: 0,
     );
     if (file == null) return null;
     try {

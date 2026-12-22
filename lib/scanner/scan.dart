@@ -55,8 +55,17 @@ BitMatrix threshold(im.Image image) {
 
 // Decode a clone because ZXing removes the mask from its input in place.
 (String, String) decodeGrid(BitMatrix bits) {
-  final decoded = qr.Decoder().decodeMatrix(bits.clone());
-  return (base64Encode(decoded.rawBytes!), decoded.text);
+  try {
+    final decoded = qr.Decoder().decodeMatrix(bits.clone());
+    return (base64Encode(decoded.rawBytes!), decoded.text);
+  } catch (_) {
+    // Unlabelled binary segments can be invalid in the guessed text encoding.
+    final binary = qr.Decoder().decodeMatrix(
+      bits.clone(),
+      const DecodeHint(characterSet: 'ISO-8859-1'),
+    );
+    return (base64Encode(binary.rawBytes!), '');
+  }
 }
 
 Uint8List renderGrid(BitMatrix bits) {
@@ -81,9 +90,40 @@ Uint8List renderGrid(BitMatrix bits) {
   return im.encodePng(output);
 }
 
+// Axis-aligned symbols can be sampled even when finder clustering fails.
+BitMatrix squareGrid(BitMatrix image) {
+  final rect = image.getEnclosingRectangle();
+  if (rect == null || rect[2] != rect[3]) throw const FormatException();
+  final x = rect[0], y = rect[1], size = rect[2];
+  int pitch = 0;
+  while (pitch < size && image.get(x + pitch, y + pitch)) {
+    pitch++;
+  }
+  if (pitch < 1) throw const FormatException();
+  final width = (size / pitch).round();
+  if (width < 21 || width > 177 || (width - 21) % 4 != 0)
+    throw const FormatException();
+  final grid = BitMatrix(width);
+  for (int r = 0; r < width; r++) {
+    for (int c = 0; c < width; c++) {
+      if (image.get(
+        x + ((c + .5) * size / width).floor(),
+        y + ((r + .5) * size / width).floor(),
+      ))
+        grid.set(c, r);
+    }
+  }
+  return grid;
+}
+
 void verify(SymbolData symbol) {
-  final sampled = qr.Detector(threshold(readImage(symbol.png))).detect().bits;
-  if (decodeGrid(sampled).$1 != symbol.words) throw const FormatException();
+  final bitmap = threshold(readImage(symbol.png));
+  try {
+    final sampled = qr.Detector(bitmap).detect().bits;
+    if (decodeGrid(sampled).$1 == symbol.words) return;
+  } catch (_) {}
+  if (decodeGrid(squareGrid(bitmap)).$1 != symbol.words)
+    throw const FormatException();
 }
 
 List<SymbolData> scan(Uint8List input) {
@@ -96,6 +136,9 @@ List<SymbolData> scan(Uint8List input) {
     } catch (_) {}
     try {
       candidates.add(qr.Detector(matrix).detect());
+    } catch (_) {}
+    try {
+      candidates.add(DetectorResult(squareGrid(matrix), []));
     } catch (_) {}
     for (final candidate in candidates.take(24)) {
       try {
