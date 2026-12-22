@@ -2,7 +2,12 @@
 
 A Flutter wallet for standard QR codes. No account, server, analytics, ads or payment processing. All decoding and vault operations happen on the device. A code is data. SimpanQR never opens a decoded address, joins a network or initiates a payment.
 
+[Download the latest Android APK from Releases](https://github.com/danishayman/SimpanQR/releases/latest)
+
 ## Using the wallet
+
+- **My QR codes** holds your personal cards. **Others** keeps codes for people you pay often. Choose the section before importing, use a name as the label and star frequent contacts. Search, favorites, categories and manual reordering stay within the current section.
+- Use **Edit** to move a card. Moving clears its widget permissions unless you explicitly reselect a playlist. Both sections share one encrypted wallet, one app lock and one backup. Older wallets and exports open under My QR codes.
 
 - Choose **Gallery** or **Files** and pick a local PNG or JPEG. For multiple distinct codes, select each one you want. Inspect the decoded preview and assign a label, category and color. A duplicate warning lets you cancel or keep a separate copy.
 - Swipe the deck, tap the star, filter or search by label and category. Use the sort menu for name, newest or custom order. In **Wallet settings → Reorder**, drag by the handles and save. Custom order also determines the playlist order.

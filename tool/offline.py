@@ -37,7 +37,7 @@ def find(label, timeout=40, tap=False):
                         tap_y = bottom-45
                     shell('input', 'tap', str((x + right) // 2), str(tap_y))
                 return True
-    if 'root' in locals():
+    if 'root' in locals() and timeout > 2:
         print('Foreground', [l for l in shell('dumpsys', 'window').splitlines() if 'mCurrentFocus=' in l], flush=True)
         print('Screen', ET.tostring(root, encoding='unicode')[:3200], flush=True)
         # CI runs only with a synthetic file in an ephemeral emulator.
@@ -96,6 +96,12 @@ assert 'ChooserActivity' in shell('dumpsys', 'activity', 'activities')
 shell('input', 'keyevent', 'BACK')
 assert find('OfflineTest')
 print('Native share sheet opened and cancelled offline', flush=True)
+press('Others')
+assert find('Who do you pay often?')
+assert not find('OfflineTest',timeout=2)
+press('My QR codes')
+assert find('OfflineTest')
+print('Section isolation confirmed', flush=True)
 providers = shell('dumpsys', 'appwidget')
 for provider in ['Wide', 'Large']:
     assert APP + '.' + provider in providers or APP + '/.' + provider in providers

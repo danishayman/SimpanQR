@@ -12,6 +12,37 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final bus = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   tearDown(() => bus.setMockMethodCallHandler(bridge, null));
+  testWidgets('editing moves a contact and clears previously enabled widgets', (
+    tester,
+  ) async {
+    final code = SymbolData(renderGrid(sample('friend')), '', 'friend');
+    final card = CardData(code, 'Friend', 'People', 1, playlists: [1]);
+    CardData? moved;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder:
+                (ctx) => TextButton(
+                  onPressed: () async {
+                    moved = await editor(ctx, card);
+                  },
+                  child: const Text('Edit'),
+                ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Others'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(moved?.section, Section.others);
+    expect(moved?.playlists, isEmpty);
+    expect(moved?.label, 'Friend');
+  });
   testWidgets('locked startup never asks for wallet or widget data', (
     tester,
   ) async {

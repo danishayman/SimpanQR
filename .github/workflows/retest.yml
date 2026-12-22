@@ -1,8 +1,5 @@
 name: Repeat Android smoke test
 on:
-  push:
-    branches: [main]
-    paths: ['tool/offline.py', '.github/workflows/retest.yml']
   workflow_dispatch:
     inputs:
       run_id:
@@ -17,18 +14,11 @@ jobs:
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
-      - id: release
-        if: github.event_name == 'push'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=SimpanQR" --jq '[.artifacts[] | select(.expired == false and .workflow_run.head_branch == "main")][0].workflow_run.id')
-          echo "id=$id" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
         with:
           name: SimpanQR
           github-token: ${{ github.token }}
-          run-id: ${{ inputs.run_id || steps.release.outputs.id }}
+          run-id: ${{ inputs.run_id }}
       - name: Prepare synthetic fixture and emulator
         run: |
           sudo chmod 666 /dev/kvm

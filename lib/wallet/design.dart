@@ -125,6 +125,26 @@ class WalletCard extends StatelessWidget {
   }
 }
 
+class SectionPicker extends StatelessWidget {
+  const SectionPicker(this.section, this.select, {super.key});
+  final Section section;
+  final ValueChanged<Section> select;
+  @override
+  Widget build(BuildContext context) => SegmentedButton<Section>(
+    expandedInsets: EdgeInsets.zero,
+    showSelectedIcon: false,
+    segments: [
+      for (final option in Section.values)
+        ButtonSegment(
+          value: option,
+          label: Text(option.title, textAlign: TextAlign.center),
+        ),
+    ],
+    selected: {section},
+    onSelectionChanged: (value) => select(value.single),
+  );
+}
+
 Future<CardData?> editor(
   BuildContext context,
   CardData card, {
@@ -132,6 +152,7 @@ Future<CardData?> editor(
   bool fresh = false,
 }) {
   var label = card.label, category = card.category, color = card.color;
+  var section = card.section;
   final selected = card.playlists.toSet();
   return showDialog<CardData>(
     context: context,
@@ -149,7 +170,21 @@ Future<CardData?> editor(
                       Text(
                         'Possible duplicate of “$duplicate”. Save a separate copy?',
                       ),
-                    Center(child: qrImage(card, size: 130)),
+                    SizedBox(
+                      width: 320,
+                      child: SectionPicker(
+                        section,
+                        (value) => refresh(() {
+                          if (section != value) selected.clear();
+                          section = value;
+                        }),
+                      ),
+                    ),
+                    if (card.playlists.isNotEmpty && section != card.section)
+                      const Text(
+                        'Moving this code clears widget access. Select playlists below to allow it again.',
+                      ),
+                    Center(child: qrImage(card, size: 110)),
                     ExpansionTile(
                       title: const Text('Decoded preview'),
                       children: [
@@ -164,7 +199,13 @@ Future<CardData?> editor(
                     TextFormField(
                       initialValue: label,
                       maxLength: 40,
-                      decoration: const InputDecoration(labelText: 'Label'),
+                      decoration: InputDecoration(
+                        labelText: 'Label',
+                        hintText:
+                            section == Section.others
+                                ? 'Name or nickname'
+                                : null,
+                      ),
                       onChanged: (s) => refresh(() => label = s),
                     ),
                     TextFormField(
@@ -232,6 +273,7 @@ Future<CardData?> editor(
                               ctx,
                               card.update(
                                 name: label.trim(),
+                                section: section,
                                 group:
                                     category.trim().isEmpty
                                         ? 'Other'

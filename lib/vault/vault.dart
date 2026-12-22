@@ -12,7 +12,16 @@ final _random = Random.secure();
 Uint8List randomBytes(int length) =>
     Uint8List.fromList(List.generate(length, (_) => _random.nextInt(256)));
 
+enum Section {
+  mine('My QR codes'),
+  others('Others');
+
+  const Section(this.title);
+  final String title;
+}
+
 class CardData {
+  final Section section;
   final String id, label, category;
   final SymbolData code;
   final int color, created;
@@ -26,6 +35,7 @@ class CardData {
     String? id,
     int? created,
     this.favorite = false,
+    this.section = Section.mine,
     this.playlists = const [],
   }) : id = id ?? base64UrlEncode(randomBytes(12)),
        created = created ?? DateTime.now().millisecondsSinceEpoch;
@@ -34,6 +44,7 @@ class CardData {
     String? group,
     int? shade,
     bool? star,
+    Section? section,
     List<int>? lists,
   }) => CardData(
     code,
@@ -43,7 +54,9 @@ class CardData {
     id: id,
     created: created,
     favorite: star ?? favorite,
-    playlists: lists ?? playlists,
+    section: section ?? this.section,
+    playlists:
+        lists ?? (section != null && section != this.section ? [] : playlists),
   );
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -51,6 +64,7 @@ class CardData {
     'group': category,
     'shade': color,
     'star': favorite,
+    'section': section.name,
     'created': created,
     'lists': playlists,
     'png': base64Encode(code.png),
@@ -66,6 +80,7 @@ class CardData {
       id: m['id'],
       created: m['created'],
       favorite: m['star'],
+      section: Section.values.byName(m['section'] ?? 'mine'),
       playlists: restoring ? [] : List<int>.from(m['lists']),
     );
     if (card.label.trim().isEmpty ||
@@ -88,6 +103,7 @@ class CardData {
         id: card.id,
         created: card.created,
         favorite: card.favorite,
+        section: card.section,
       );
     }
     return card;

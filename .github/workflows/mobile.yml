@@ -1,7 +1,7 @@
 name: Mobile
 on:
   push:
-    paths-ignore: ['tool/offline.py', '.github/workflows/retest.yml', '**.md']
+    paths-ignore: ['tool/offline.py', '.github/workflows/retest.yml', '**.md', '.github/workflows/release.yml']
   pull_request:
   workflow_dispatch:
 permissions:

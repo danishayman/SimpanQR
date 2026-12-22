@@ -41,6 +41,22 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
       ready = false;
   ThemeMode mode = ThemeMode.system;
   String? active;
+  Section section = Section.mine;
+  List<CardData> get inSection =>
+      cards.where((c) => c.section == section).toList();
+  void switchSection(Section next, {String? focus}) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    search.clear();
+    setState(() {
+      section = next;
+      active = focus;
+      query = '';
+      stars = false;
+      category = 'All';
+      sort = 'Custom';
+    });
+  }
+
   Completer<void>? gate;
   BuildContext get page => navigator.currentState!.overlay!.context;
   void notify(String text) {
@@ -143,7 +159,7 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
     await Vault.save(cards, next);
     setState(() {
       cards = next;
-      if (!cards.any((c) => c.category == category)) category = 'All';
+      if (!inSection.any((c) => c.category == category)) category = 'All';
     });
     try {
       await Vault.publish(cards);
@@ -273,17 +289,22 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
               .firstOrNull;
       final entry = await editor(
         page,
-        CardData(code, '', 'Other', cards.length % inks.length),
+        CardData(
+          code,
+          '',
+          section == Section.others ? 'People' : 'Other',
+          cards.length % inks.length,
+          section: section,
+        ),
         fresh: true,
-        duplicate: duplicate?.label,
+        duplicate:
+            duplicate == null
+                ? null
+                : '${duplicate.label} · ${duplicate.section.title}',
       );
       if (entry != null) {
         await save([...cards, entry]);
-        active = entry.id;
-        search.clear();
-        query = '';
-        category = 'All';
-        stars = false;
+        switchSection(entry.section, focus: entry.id);
       }
     }
   }
@@ -388,7 +409,7 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
 
   List<CardData> get visible {
     final items =
-        cards
+        inSection
             .where(
               (c) =>
                   (!stars || c.favorite) &&
@@ -407,7 +428,7 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
   }
 
   Future<void> reorder() async {
-    final order = [...cards];
+    final order = inSection;
     final ok = await Navigator.push<bool>(
       page,
       MaterialPageRoute(
@@ -450,7 +471,10 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
     );
     if (ok == true) {
       sort = 'Custom';
-      await save(order);
+      var i = 0;
+      await save([
+        for (final c in cards) c.section == section ? order[i++] : c,
+      ]);
     }
   }
 
@@ -533,11 +557,18 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
                     children: [
-                      if (cards.isNotEmpty) ...[
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 14),
+                        child: SectionPicker(section, switchSection),
+                      ),
+                      if (inSection.isNotEmpty) ...[
                         TextField(
                           controller: search,
                           decoration: InputDecoration(
-                            hintText: 'Search wallet',
+                            hintText:
+                                section == Section.mine
+                                    ? 'Search my codes'
+                                    : 'Search people',
                             filled: true,
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(24),
@@ -577,7 +608,7 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
                               ),
                               for (final s in {
                                 'All',
-                                ...cards.map((c) => c.category),
+                                ...inSection.map((c) => c.category),
                               })
                                 Padding(
                                   padding: const EdgeInsets.only(left: 8),
@@ -607,17 +638,21 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
                               ),
                               const SizedBox(height: 18),
                               Text(
-                                cards.isEmpty
-                                    ? 'Your first QR goes here'
+                                inSection.isEmpty
+                                    ? (section == Section.others
+                                        ? 'Who do you pay often?'
+                                        : 'Your first QR goes here')
                                     : 'No matching codes',
                                 textAlign: TextAlign.center,
                                 style: Theme.of(page).textTheme.headlineSmall,
                               ),
-                              if (cards.isEmpty)
-                                const Padding(
-                                  padding: EdgeInsets.all(16),
+                              if (inSection.isEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.all(16),
                                   child: Text(
-                                    'Add a PNG or JPEG from your photos or files. Your wallet stays on this device.',
+                                    section == Section.others
+                                        ? 'Add their QR below and label it with their name. Star frequent contacts to find them quickly.'
+                                        : 'Add a PNG or JPEG from your photos or files. Your wallet stays on this device.',
                                     textAlign: TextAlign.center,
                                   ),
                                 ),
@@ -669,11 +704,17 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
                               onPressed:
                                   () => task(() async {
                                     final edited = await editor(page, current);
-                                    if (edited != null)
+                                    if (edited != null) {
                                       await save([
                                         for (final c in cards)
                                           c == current ? edited : c,
                                       ]);
+                                      if (edited.section != section)
+                                        switchSection(
+                                          edited.section,
+                                          focus: edited.id,
+                                        );
+                                    }
                                   }),
                               icon: const Icon(Icons.edit_outlined),
                             ),

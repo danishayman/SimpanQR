@@ -14,6 +14,21 @@ void main() {
     0,
     playlists: [0, 2],
   );
+  test(
+    'legacy entries default to mine and moving a card clears consent',
+    () async {
+      final old = entry.toJson()..remove('section');
+      expect(CardData.read(old, false).section, Section.mine);
+      final moved = entry.update(section: Section.others, star: true);
+      expect(moved.id, entry.id);
+      expect(moved.playlists, isEmpty);
+      final key = SecretKey(randomBytes(32));
+      final copy = (await openVault(await seal([moved], key), key)).single;
+      expect(copy.section, Section.others);
+      expect(copy.favorite, isTrue);
+      expect(copy.code.words, entry.code.words);
+    },
+  );
   test('fresh nonces, wrong key and modified ciphertext', () async {
     final key = SecretKey(randomBytes(32));
     final bytes = await seal([entry], key);
@@ -33,9 +48,15 @@ void main() {
     'portable backup strips widget permissions and revalidates images',
     () async {
       const phrase = 'correct horse battery sample';
-      final bytes = await backup(([entry], phrase));
+      final bytes = await backup((
+        [
+          entry.update(section: Section.others, lists: [1]),
+        ],
+        phrase,
+      ));
       final copy = (await restore((bytes, phrase))).single;
       expect(copy.playlists, isEmpty);
+      expect(copy.section, Section.others);
       expect(copy.code.words, entry.code.words);
       await expectLater(
         restore((bytes, 'incorrect')),
