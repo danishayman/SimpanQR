@@ -1,0 +1,45 @@
+name: Publish verified APK
+on:
+  push:
+    branches: [main]
+    paths: ['releases/v1.0.0.md']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: write
+concurrency: publish-simpanqr-v1
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+      SOURCE: e58ffd215f1dd5fbe4758983a1510e25c4939436
+      BUILD: '51012317406'
+      EXPECTED: 6e9ca5f9f7d1e4ab0dad1d06e4ba17fd66102b1f9f16e57078f12cc357027aa2
+      APK: SimpanQR-1.0.0.apk
+    steps:
+      - name: Verify source and download tested APK
+        run: |
+          set -euo pipefail
+          gh release list --limit 10
+          test "$(gh run view "$BUILD" --json headSha,conclusion --jq '.headSha + ":" + .conclusion')" = "$SOURCE:success"
+          gh run download "$BUILD" -n SimpanQR -D package
+          cp package/app-release.apk "$APK"
+          echo "$EXPECTED  $APK" > SHA256SUMS.txt
+          sha256sum --check SHA256SUMS.txt
+          gh api "repos/$GH_REPO/contents/releases/v1.0.0.md?ref=$GITHUB_SHA" --jq .content | base64 -d > notes.md
+          test -s notes.md
+      - name: Create release and verify published assets
+        run: |
+          set -euo pipefail
+          if ! gh release view v1.0.0 >/dev/null 2>&1; then
+            gh release create v1.0.0 "$APK" SHA256SUMS.txt --target "$SOURCE" --title "SimpanQR v1.0.0" --notes-file notes.md
+          fi
+          test "$(gh api "repos/$GH_REPO/commits/v1.0.0" --jq .sha)" = "$SOURCE"
+          gh release view v1.0.0 --json url,isDraft,assets --jq '.url, .isDraft, (.assets[] | .url)'
+          gh release download v1.0.0 -D published -p "$APK" -p SHA256SUMS.txt
+          cmp SHA256SUMS.txt published/SHA256SUMS.txt
+          cd published
+          sha256sum -c SHA256SUMS.txt
