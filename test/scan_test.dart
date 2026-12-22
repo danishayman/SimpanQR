@@ -27,6 +27,17 @@ BitMatrix sample(Object data) {
 }
 
 void main() {
+  test('one-bit and grayscale PNG exports from other apps', () {
+    final grid = sample('SimpanQR offline fixture');
+    final rgb = readImage(renderGrid(grid));
+    for (final format in [im.Format.uint1, im.Format.uint8]) {
+      final image = rgb.convert(format: format, numChannels: 1);
+      final result = scan(im.encodePng(image));
+      expect(result, hasLength(1), reason: format.name);
+      expect(result.single.words, decodeGrid(grid).$1);
+    }
+  });
+
   test('binary, mixed Unicode, NUL, percent escapes and CRLF survive', () {
     for (final value in [
       Uint8List.fromList([0, 255, 128, 13, 10, 0, 27]),

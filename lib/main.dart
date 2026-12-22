@@ -46,7 +46,9 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
   void notify(String text) {
     messenger.currentState
       ?..clearSnackBars()
-      ..showSnackBar(SnackBar(content: Text(text)));
+      ..showSnackBar(
+        SnackBar(content: Text(text), duration: const Duration(seconds: 8)),
+      );
   }
 
   @override
@@ -187,9 +189,23 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
   }
 
   Future<void> addImage(bool gallery) async {
-    final bytes = await pick(gallery);
+    final Uint8List? bytes;
+    try {
+      bytes = await pick(gallery);
+    } catch (_) {
+      notify('Cannot read that file. Choose a local PNG or JPEG under 20 MiB.');
+      return;
+    }
     if (bytes == null) return;
-    final found = await compute(scan, bytes);
+    final List<SymbolData> found;
+    try {
+      found = await compute(scan, bytes);
+    } catch (_) {
+      notify(
+        'Cannot decode image. Use a still PNG or JPEG up to 16 megapixels.',
+      );
+      return;
+    }
     await gate?.future;
     if (found.isEmpty) {
       notify('No readable QR. Try a clearer PNG or JPEG.');

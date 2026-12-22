@@ -39,14 +39,17 @@ im.Image readImage(Uint8List input) {
 BitMatrix threshold(im.Image image) {
   final gray = Uint8List(image.width * image.height);
   var i = 0;
+  // Bilevel and grayscale PNGs may have no alpha or green/blue samples.
+  final channels = image.numChannels;
+  final monochrome = !image.hasPalette && channels <= 2;
+  final alpha = channels == 2 || channels == 4;
   for (final p in image) {
-    gray[i++] =
-        (255 * (1 - p.aNormalized) +
-                255 *
-                    p.aNormalized *
-                    (p.rNormalized + 2 * p.gNormalized + p.bNormalized) /
-                    4)
-            .round();
+    final opacity = alpha ? p.aNormalized : 1.0;
+    final value =
+        monochrome
+            ? p.rNormalized
+            : (p.rNormalized + 2 * p.gNormalized + p.bNormalized) / 4;
+    gray[i++] = (255 * (1 - opacity + opacity * value)).round().clamp(0, 255);
   }
   return BinaryBitmap(
     HybridBinarizer(RGBLuminanceSource.orig(image.width, image.height, gray)),
