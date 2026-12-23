@@ -17,4 +17,5 @@ ios/Runner/GeneratedPluginRegistrant.*
 **/xcuserdata/
 *.jks
 *.keystore
+*.p12
 key.properties

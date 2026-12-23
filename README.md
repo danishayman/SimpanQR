@@ -41,7 +41,7 @@ flutter test
 flutter build apk --release
 ```
 
-The APK is at `build/app/outputs/flutter-apk/app-release.apk`. [Mobile Actions](https://github.com/danishayman/SimpanQR/actions/workflows/mobile.yml) provides a downloadable **SimpanQR** ZIP on successful Android builds. The Flutter template uses a development signing key for release-mode testing. CI keys can differ between builds. Export a backup before uninstalling or switching keys. Configure your own private release signing before distribution.
+The APK is at `build/app/outputs/flutter-apk/app-release.apk`. [Mobile Actions](https://github.com/danishayman/SimpanQR/actions/workflows/mobile.yml) provides a downloadable **SimpanQR** ZIP on successful Android builds. After version 1.4.0, builds from `main` are signed with one permanent release key by `tool/sign.sh`, so updates install in place. Version 1.4.0 and earlier used temporary keys: back up, uninstall and restore once to move from them. Local, pull request and fork builds still use a development key. Export a backup before switching keys.
 
 ### iOS
 

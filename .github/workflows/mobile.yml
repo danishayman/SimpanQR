@@ -43,6 +43,13 @@ jobs:
         if: runner.os == 'Linux'
       - run: flutter build apk --release
         if: runner.os == 'Linux'
+      # Pull requests, other branches and forks keep the development key.
+      - name: Sign with the release key
+        if: runner.os == 'Linux' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.repository == 'danishayman/SimpanQR'
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: bash tool/sign.sh build/app/outputs/flutter-apk/app-release.apk
       - name: Verify Android release permissions
         if: runner.os == 'Linux'
         run: |
