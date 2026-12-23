@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 /// Matches pubspec.yaml. A test fails when they differ.
-const version = '1.7.0';
+const version = '1.8.0';
 const contact = 'danishaiman3b@gmail.com';
 const site = 'danishayman.github.io/SimpanQR';
 
@@ -23,6 +23,10 @@ const _parts = [
   (
     'Widgets on Android',
     'A home screen widget shows the codes you chose to anyone who sees your screen, even while SimpanQR is locked. Remove the widget to delete its copies.',
+  ),
+  (
+    'Premium on Android',
+    'Google Play takes the payment, and SimpanQR asks the Google Play app on your device whether you own Premium. It never sees your payment details. The answer is kept on this device.',
   ),
   (
     'Deleting your data',

@@ -3,6 +3,7 @@
     <!-- Android 10 and later can save to the gallery without a permission. -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>
     <uses-permission android:name="android.permission.INTERNET" tools:node="remove"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove"/>
     <application android:label="SimpanQR" android:icon="@mipmap/ic_launcher" android:allowBackup="false"
         android:fullBackupContent="false" android:dataExtractionRules="@xml/no_backup" android:usesCleartextTraffic="false">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop"
@@ -26,5 +27,9 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/large"/>
         </receiver>
         <service android:name=".Cards" android:permission="android.permission.BIND_REMOTEVIEWS" android:exported="false"/>
+        <!-- Google Play's billing library would send its own usage reports with these. Purchases do not need them. -->
+        <service android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery" tools:node="remove"/>
+        <service android:name="com.google.android.datatransport.runtime.scheduling.jobscheduling.JobInfoSchedulerService" tools:node="remove"/>
+        <receiver android:name="com.google.android.datatransport.runtime.scheduling.jobscheduling.AlarmManagerSchedulerBroadcastReceiver" tools:node="remove"/>
     </application>
 </manifest>

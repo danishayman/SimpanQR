@@ -14,8 +14,11 @@ Do the steps in order. The answers and texts to paste are in [play/listing.md](p
 
 - [ ] In Play Console, finish identity verification. Google shows your legal name and country on the listing.
 - [ ] Create the app: **SimpanQR**, English (US), App, Free. A free app cannot be made paid later.
+- [ ] Set up a payments profile, which selling needs. Read what Google will show publicly before you confirm. A personal account that earns money can have its full address shown on the listing.
 - [ ] **Choose the signing key before the first upload.** In the app signing settings, pick the option to provide your own key and follow Google's steps with the existing SimpanQR key. People who installed from GitHub can then update from Play. With a Google-generated key they would have to back up, uninstall and restore. This is hard to change later.
 - [ ] Download **SimpanQR-Play** from the latest successful [Mobile run](https://github.com/danishayman/SimpanQR/actions/workflows/mobile.yml) on `main`. It holds the signed `app-release.aab`.
+- [ ] After the first upload with version 1.8.0 or later, open **Monetize → One-time products** and create one with the ID `premium`, exactly. Set RM4.90 for Malaysia, check the other countries' prices and activate it. The ID cannot be changed or reused.
+- [ ] Under **Settings → License testing**, add your testers' Google accounts, so they can try buying without being charged. Then run the Premium steps in [DEVICE_TESTS.md](../DEVICE_TESTS.md) with a copy installed from Google Play.
 - [ ] Complete every form under **App content**, then the store listing.
 - [ ] If your personal account was created after 13 November 2023: run a **closed test** with at least 12 people who stay opted in for 14 days in a row. Invite a few more in case someone leaves, ask them to really use the app and note their feedback, because Google asks about it. Then apply for production access.
 - [ ] Release to production. Start with Malaysia, or all countries.

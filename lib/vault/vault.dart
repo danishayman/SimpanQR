@@ -162,6 +162,9 @@ class CardData {
 }
 
 const limit = 20 * 1024 * 1024;
+
+/// The most cards one wallet or backup holds.
+const maxCodes = 250;
 final _algorithm = AesGcm.with256bits();
 Future<Uint8List> seal(
   List<CardData> cards,
@@ -169,7 +172,7 @@ Future<Uint8List> seal(
   List<int> salt = const [],
 }) async {
   final body = utf8.encode(jsonEncode(cards));
-  if (body.length > limit - 64 || cards.length > 250)
+  if (body.length > limit - 64 || cards.length > maxCodes)
     throw const FormatException();
   final header = [...ascii.encode(salt.isEmpty ? 'SQV1' : 'SQB1'), ...salt];
   final box = await _algorithm.encrypt(body, secretKey: key, aad: header);
@@ -197,7 +200,7 @@ Future<List<CardData>> openVault(
     aad: data.sublist(0, offset),
   );
   final raw = jsonDecode(utf8.decode(plain)) as List;
-  if (raw.length > 250) throw const FormatException();
+  if (raw.length > maxCodes) throw const FormatException();
   final result = raw.map((m) => CardData.read(m, restoring)).toList();
   if (result.map((c) => c.id).toSet().length != result.length)
     throw const FormatException();

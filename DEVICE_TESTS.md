@@ -20,3 +20,9 @@ Pending until run on actual devices. Use disposable synthetic payloads only. Rec
    - Delete: remove one widget and confirm its stored images are gone on a test build, while other widgets and the wallet are unchanged.
 8. Share and cancel. Verify a local receiving app can read the PNG offline. Try WhatsApp and Telegram when installed, checking the attachment before sending. Network delivery is separate. Inspect app cache and logs for residual photos, QR data and secrets. Then use **Save** on the enlarged card, confirm the image is in the gallery and pick it from a banking app's scanner without paying. On Android 9 or older and on iOS, also deny the permission and confirm the app says it was not saved.
 9. Export locally, try incorrect passphrase and corrupt file, cancel replacement and confirm original data remains intact. Restore on another device and confirm all entries are present. Check encrypted vault files and backup exclusions on a test build.
+10. Premium, on Android with a license tester's account and a copy installed from Google Play:
+   - Free: save 3 codes and confirm the fourth opens Premium with the right price. With one widget placed, drop a second and confirm it offers Premium and is not added. Tap **See Premium** and confirm the app opens on it, also with the app lock on.
+   - Buy: cancel, use the declining test card, then buy. Confirm the app does not lock while the payment sheet is open, and that adding continues. Confirm Google Play shows the purchase as acknowledged, not refunded, after three days.
+   - Pending: buy with the slow test card. Confirm Premium stays off, then turns on by itself after it clears.
+   - Keep: restart in airplane mode and confirm Premium stays on. Reinstall and confirm it comes back without buying again.
+   - Refund: refund and revoke the order in Play Console. Confirm Premium turns off and every saved code and widget still works.

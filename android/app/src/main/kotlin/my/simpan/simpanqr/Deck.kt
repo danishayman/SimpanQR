@@ -186,7 +186,7 @@ private fun slide(c: Context, id: Int, wide: Boolean): RemoteViews? {
     }
 }
 
-private fun open(c: Context) = Intent(c,MainActivity::class.java).setAction("my.simpan.SHOW").addFlags(
+internal fun open(c: Context) = Intent(c,MainActivity::class.java).setAction("my.simpan.SHOW").addFlags(
     Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
 
 internal class Page(val cards: List<Face>, val beside: Boolean, val width: Int, val height: Int)

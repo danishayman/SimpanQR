@@ -1,6 +1,6 @@
 # Google Play listing
 
-Category: **Tools**. Not Finance, because the app offers no financial service. Free, no ads, no in-app purchases.
+Category: **Tools**. Not Finance, because the app offers no financial service. Free to install, no ads, one in-app purchase (Premium).
 Email: danishaiman3b@gmail.com. Website: https://danishayman.github.io/SimpanQR/
 Privacy policy: https://danishayman.github.io/SimpanQR/privacy.html
 
@@ -40,6 +40,11 @@ Graphics in this folder: `icon-512.png`, `feature-1024x500.png` and `phone/`.
 
     YOURS TO KEEP
     • Back up to a file encrypted with your own passphrase, and restore it on a new phone
+
+    FREE AND PREMIUM
+    • Free: 3 QR codes and one widget that shows one code
+    • Premium: up to 250 QR codes and as many widgets as you like, with favorites and categories
+    • One payment, not a subscription
 
     GOOD TO KNOW
     SimpanQR stores pictures of QR codes. It does not make, receive or check payments. Always check the recipient in your banking app before you pay. Codes in a widget are visible to anyone who can see your home screen.
@@ -82,6 +87,11 @@ The app itself is in English, and the description says so.
 
     MILIK ANDA
     • Buat sandaran ke fail yang disulitkan dengan frasa laluan anda, dan pulihkannya pada telefon baharu
+
+    PERCUMA DAN PREMIUM
+    • Percuma: 3 kod QR dan satu widget yang memaparkan satu kod
+    • Premium: sehingga 250 kod QR dan seberapa banyak widget yang anda mahu, dengan kegemaran dan kategori
+    • Bayar sekali sahaja, bukan langganan
 
     PERLU TAHU
     SimpanQR menyimpan gambar kod QR. Aplikasi ini tidak membuat, menerima atau menyemak pembayaran. Sentiasa semak nama penerima dalam aplikasi bank anda sebelum membayar. Kod dalam widget boleh dilihat oleh sesiapa yang nampak skrin utama anda. Aplikasi ini dalam bahasa Inggeris.
