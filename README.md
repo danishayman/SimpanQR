@@ -51,7 +51,11 @@ The APK is at `build/app/outputs/flutter-apk/app-release.apk`. [Mobile Actions](
 
 1. On a Mac run `bash tool/setup.sh` and `flutter build ios --release --no-codesign` to compile without signing.
 2. Open `ios/Runner.xcworkspace`. Select your team and provision Runner with a unique bundle identifier.
-3. Select a physical device and run Runner. Use Product → Archive for your own signed build. CI does not publish or upload to an app store.
+3. Select a physical device and run Runner. Use Product → Archive for your own signed build. The **Upload to TestFlight** workflow can do the signed build without a Mac once the Apple secrets are set.
+
+### App stores
+
+[store/CHECKLIST.md](store/CHECKLIST.md) lists the steps for Google Play and the App Store. The listings, form answers and graphics are in the same folder. The privacy policy, terms and support pages are in [docs](docs/privacy.html), and a short version is in the app under **Wallet settings → About and privacy**. Builds from `main` also provide a signed app bundle for Google Play as **SimpanQR-Play**.
 
 ## Storage and limits
 

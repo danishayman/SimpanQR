@@ -9,6 +9,7 @@ import 'package:local_auth/local_auth.dart';
 import 'package:share_plus/share_plus.dart';
 import 'scanner/scan.dart';
 import 'vault/vault.dart';
+import 'wallet/about.dart';
 import 'wallet/banks.dart';
 import 'wallet/cards_page.dart';
 import 'wallet/choose.dart';
@@ -606,6 +607,11 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
         await manageSections();
       case 'Reorder':
         await reorder();
+      case 'About and privacy':
+        await Navigator.push<void>(
+          page,
+          MaterialPageRoute(builder: (_) => const AboutPage()),
+        );
       case 'Gallery':
         await addImage(true);
       case 'Files':
@@ -890,6 +896,7 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
       row(ctx, Icons.swap_vert, 'Reorder', enabled: inSection.length > 1),
       row(ctx, Icons.save_alt, 'Back up'),
       row(ctx, Icons.settings_backup_restore, 'Restore'),
+      row(ctx, Icons.info_outline, 'About and privacy'),
     ],
   );
 
