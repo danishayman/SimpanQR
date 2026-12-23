@@ -24,12 +24,23 @@ void main() {
     expect(() => Choice.read('unknown'), throwsFormatException);
   });
 
-  testWidgets('a widget gets no private text', (tester) async {
+  testWidgets('a widget gets notes and names, but not the decoded text', (
+    tester,
+  ) async {
     final row = (await widgetCards([mine])).single;
-    expect(row.keys, {'id', 'png', 'bank', 'logo', 'color'});
-    for (final private in ['Mine', 'Danish', 'fixture']) {
-      expect(row.values, isNot(contains(private)));
+    expect(row.keys, {'id', 'png', 'bank', 'logo', 'color', 'notes', 'name'});
+    expect((row['notes'], row['name']), (mine.label, mine.displayName));
+    expect(row.values, isNot(contains(mine.code.text)));
+
+    // Nothing is said twice.
+    Future<(Object?, Object?)> text(CardData c) async {
+      final row = (await widgetCards([c])).single;
+      return (row['notes'], row['name']);
     }
+
+    expect(await text(entry('RHB', bank: 'RHB', name: 'Ali')), ('', 'Ali'));
+    expect(await text(entry('Ali', bank: 'RHB', name: 'Ali')), ('', 'Ali'));
+    expect(await text(entry('Co-op', bank: 'Co-op')), ('Co-op', ''));
   });
 
   testWidgets('the pop-up offers favorites, sections or single codes', (

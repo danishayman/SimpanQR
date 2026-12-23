@@ -8,7 +8,7 @@ A Flutter wallet for standard QR codes. No account, server, analytics, ads or pa
 
 When adding or editing a card, tap one of the common banks, **See all** to search every bank, or **Others** for any other QR code. Typing a provider's name in the **Notes** field, such as Maybank, picks its design for you. A bank you choose yourself is never replaced. Each of the 26 presets is styled like a counter stand, with the provider's colors and logo around a pink QR frame. MAE and ShopeePay show their name in a plain typeface instead of a logo. Logos are trademarks of their owners and appear only to identify the provider. SimpanQR is not affiliated with or endorsed by any of them, and a logo does not verify who owns a QR code. Some logos are shown in white, or without a tagline, so they stay readable on the card color. The **DuitNow QR** and **Malaysia National QR** wording appears only when the saved code contains DuitNow's merchant identifier.
 
-**Notes** is the card's private label, such as a nickname. Leave it blank to use the bank you tapped, or the display name if there is none. The first launch asks for your display name, which you can skip. It fills in new cards under My QR. Change it in **Wallet settings → Display name**. On each card, **Display name** is optional and visible under the QR in the wallet, fullscreen view and exported PNG. Leave it blank to omit your name. The bank and display name never change the encoded recipient. Always verify the recipient in your banking app before confirming a payment.
+**Notes** is the card's label, such as a nickname. It shows on your cards and widgets, but not in the fullscreen view or when you share. Leave it blank to use the bank you tapped, or the display name if there is none. The first launch asks for your display name, which you can skip. It fills in new cards under My QR. Change it in **Wallet settings → Display name**. On each card, **Display name** is optional and visible under the QR in the wallet, fullscreen view and exported PNG. Leave it blank to omit your name. The bank and display name never change the encoded recipient. Always verify the recipient in your banking app before confirming a payment.
 
 ## Using the wallet
 
@@ -30,7 +30,7 @@ Android has two home-screen widgets: **SimpanQR Wide** (4x2) and **SimpanQR Larg
 - Drop a widget on the home screen and choose **Favorites**, a category or individual QR codes. If the app lock is on, you unlock first. Leaving without choosing cancels the new widget.
 - Favorites and sections follow later changes to your wallet. Individually chosen codes stay as picked until you change them or delete the cards.
 - To change a widget on Android 12 or later, touch and hold it, then tap the edit button. On older versions, remove it and add it again. Tap an empty widget to choose.
-- **Anyone who sees your home screen can scan the codes in a widget, even while SimpanQR is locked.** Widgets show the bank but never the label or display name.
+- **Anyone who sees your home screen can scan the codes in a widget, even while SimpanQR is locked.** Widgets also show each card's bank, notes and display name, so you can tell the codes apart.
 
 ## Development
 
@@ -61,7 +61,7 @@ The APK is at `build/app/outputs/flutter-apk/app-release.apk`. [Mobile Actions](
 - The app lock stays open for up to five minutes while the system's file screens are open for picking or saving a file.
 - The Android vault uses noBackupFilesDir. The iOS vault is excluded from backups. Pickers, OS caches, third-party keyboards, share targets and provider-managed storage have separate privacy policies. Select local files to stay offline.
 - Import accepts still JPEG and PNG files up to 20 MiB and 16 megapixels. Up to 24 detection candidates per pass, 250 entries and a 20 MiB encrypted vault. Use a screenshot for HEIC or unsupported formats. The scanner samples the original module grid and adds a four-module quiet zone. It compares corrected QR data codewords after PNG decoding. Text is only a preview. Unreadable, heavily damaged or unsupported symbols can fail. No special payment validation, expiry refresh, Micro QR or animated-code reconstruction.
-- Android widgets keep copies of only the chosen QR images, with their bank name, logo and colors, in private app storage outside the encrypted vault. They are left out of Android backups and deleted when you remove the widget.
+- Android widgets keep copies of only the chosen QR images, with their bank name, logo, colors, notes and display name, in private app storage outside the encrypted vault. They are left out of Android backups and deleted when you remove the widget.
 - Source photos are not placed in the vault. App errors avoid including payloads. The Android release workflow checks the assembled APK for INTERNET permission. Third-party apps invoked through system pickers or sharing may access the network.
 
 See [device validation](DEVICE_TESTS.md) for checks that need hardware.

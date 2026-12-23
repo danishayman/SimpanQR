@@ -10,7 +10,7 @@ Pending until run on actual devices. Use disposable synthetic payloads only. Rec
 6. Upgrade from 1.4.1 with a widget placed. Confirm all cards remain, the widget stays on the home screen and asks to be set up, and tapping it opens the pop-up.
 7. On Android, check that the widget list shows a preview of SimpanQR Wide and SimpanQR Large. Then, for each size:
    - Drop: confirm the pop-up opens over the home screen, including with an empty wallet.
-   - Choose: try Favorites, My QR, Others, a category of your own and individually ticked codes. Confirm only those cards appear, without labels or display names, and scan them from another device. Place two widgets with different choices and confirm they stay separate, including after a restart.
+   - Choose: try Favorites, My QR, Others, a category of your own and individually ticked codes. Confirm only those cards appear, each with its notes and display name, and scan them from another device. Place two widgets with different choices and confirm they stay separate, including after a restart.
    - Cancel: leave with Back and by tapping outside. Confirm a new widget is not added and an existing one keeps its cards.
    - Swipe: swipe up and down through every card, including with one card and with many. Confirm the stack always settles on one full card, with no edges of other cards showing, also after resizing.
    - Tap: tap different cards and confirm each opens full screen, with the app closed, open and locked.

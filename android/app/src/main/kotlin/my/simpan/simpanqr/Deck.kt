@@ -33,10 +33,13 @@ import kotlin.math.sqrt
 private const val PINK = 0xffd60062.toInt()
 private const val NIGHT = 0xff17171c.toInt()
 /** Opens a snapshot that has card ids. Older ones start with their number of cards. */
-private const val MARKED = -2
+private const val MARKED = -3
+/** Version 1.6.0 stored no notes or names. */
+private const val UNNAMED = -2
 
 /** A card the user allowed on the home screen, outside the app lock. */
-private class Face(val id: String, val color: Int, val bank: String, val logo: ByteArray, val png: ByteArray)
+private class Face(val id: String, val color: Int, val bank: String, val logo: ByteArray, val png: ByteArray,
+    val notes: String = "", val name: String = "")
 
 private fun snapshot(c: Context, id: Int) = AtomicFile(File(c.noBackupFilesDir,"widget-$id"))
 private fun choices(c: Context) = c.getSharedPreferences("widgets",0)
@@ -46,6 +49,8 @@ private fun faces(c: Context, id: Int): List<Face> = try {
         fun bytes() = ByteArray(data.readInt()).also { data.readFully(it) }
         val first = data.readInt()
         if (first == MARKED) List(data.readInt()) {
+            Face(data.readUTF(),data.readInt(),data.readUTF(),bytes(),bytes(),data.readUTF(),data.readUTF())
+        } else if (first == UNNAMED) List(data.readInt()) {
             Face(data.readUTF(),data.readInt(),data.readUTF(),bytes(),bytes())
         } else List(first) {
             // Version 1.5.0 also stored two more colors and a flag, but no id.
@@ -74,6 +79,7 @@ private fun write(c: Context, id: Int, rows: List<*>) {
                 data.writeInt(bytes.size)
                 data.write(bytes)
             }
+            for (key in listOf("notes","name")) data.writeUTF(item[key] as String)
         }
         data.flush()
         file.finishWrite(out)
@@ -265,7 +271,13 @@ private class Pile(val c: Context, val id: Int, val wide: Boolean) : RemoteViews
         view.setViewVisibility(R.id.logo,if (mark == null) View.GONE else View.VISIBLE)
         view.setTextViewText(R.id.count,place)
         view.setViewVisibility(R.id.count,if (place.isEmpty()) View.GONE else View.VISIBLE)
-        view.setTextColor(R.id.count,if (Color.luminance(face.color) > .25f) NIGHT else Color.WHITE)
+        val ink = if (Color.luminance(face.color) > .25f) NIGHT else Color.WHITE
+        view.setTextColor(R.id.count,ink)
+        for ((field,text) in listOf(R.id.notes to face.notes,R.id.name to face.name)) {
+            view.setTextViewText(field,text)
+            view.setTextColor(field,ink)
+            view.setViewVisibility(field,if (text.isEmpty()) View.GONE else View.VISIBLE)
+        }
         view.setOnClickFillInIntent(R.id.card,Intent().putExtra("card",face.id))
         return view
     }

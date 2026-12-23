@@ -47,8 +47,8 @@ class Choice {
   ];
 }
 
-/// The codes and how to dress them. Labels, display names and payload text
-/// stay in the vault, because a widget is outside the app lock.
+/// The codes, how to dress them, and the notes and names that tell them apart.
+/// Payload text stays in the vault, because a widget is outside the app lock.
 Future<List<Map<String, Object?>>> widgetCards(List<CardData> cards) async {
   final rows = <Map<String, Object?>>[];
   for (final card in cards) {
@@ -65,6 +65,13 @@ Future<List<Map<String, Object?>>> widgetCards(List<CardData> cards) async {
       'bank': style.name,
       'logo': logo,
       'color': style.start.toARGB32(),
+      // A card without notes is labeled with its bank, which the logo shows.
+      'notes':
+          card.label == card.displayName ||
+                  logo != null && card.label == card.bank
+              ? ''
+              : card.label,
+      'name': card.displayName,
     });
   }
   return rows;

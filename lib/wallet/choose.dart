@@ -226,7 +226,7 @@ class ChooseSheet extends StatelessWidget {
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                         child: Text(
-                          'Anyone who sees your home screen can scan these, even while SimpanQR is locked.',
+                          'Anyone who sees your home screen can scan these and see their notes and names, even while SimpanQR is locked.',
                           style: TextStyle(color: quiet, fontSize: 14),
                         ),
                       ),

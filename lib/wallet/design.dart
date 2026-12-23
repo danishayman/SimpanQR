@@ -4,6 +4,7 @@ import '../vault/vault.dart';
 import 'banks.dart';
 import 'marks.dart';
 import 'theme.dart';
+import 'widgets.dart';
 
 Widget qrImage(CardData item, {double? size, double radius = 18}) => Container(
   width: size,
@@ -625,7 +626,10 @@ class _EditorPageState extends State<EditorPage> {
                     maxLength: 40,
                     decoration: InputDecoration(
                       labelText: 'Notes',
-                      helperText: 'Only you see this',
+                      helperText:
+                          hasWidgets
+                              ? 'Shown on your cards and widgets, not when you share'
+                              : 'Only you see this',
                       hintText:
                           section != Section.mine
                               ? 'For example, a name or nickname'
