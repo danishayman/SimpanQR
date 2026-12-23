@@ -17,7 +17,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       SOURCE: a415e09f29bdb909891c01dc8d3f4edc578681ba
       BUILD: '51287441309'
-      EXPECTED: 1d4c0a7f340d2457987346e64120a6bd4043c175d3f1b2fe4e8907a3d06508fa
+      EXPECTED: 83129ac281354d67814d1cc72e5b4655e319c1f396b88217f1bf8fcf68f037a6
       APK: SimpanQR-1.5.0.apk
     steps:
       - name: Verify source and download tested APK
