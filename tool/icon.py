@@ -75,12 +75,11 @@ def vector(items, single=None):
 
 
 def preview(wide):
-    """The widget picker's picture: a sample card with the next one below it."""
-    w, h = (220, 110) if wide else (200, 210)
-    foot = h - 18
-    size = foot - 20 if wide else foot - 54
+    """The widget picker's picture: a sample card."""
+    w, h = (220, 92) if wide else (200, 192)
+    size = h - 20 if wide else h - 54
     x, y = (10, 10) if wide else ((w - size) / 2, 34)
-    out = [(box(0, 0, w, foot, 14), BLUE), (box(0, foot + 5, w, 40, 14), YELLOW), (box(x, y, size, size, 5), WHITE)]
+    out = [(box(0, 0, w, h, 14), BLUE), (box(x, y, size, size, 5), WHITE)]
     f = (size - 12) / 39
     out += [(path('box', (x + 6 + (a - 34.5) * f, y + 6 + (b - 23.5) * f, i * f, j * f, r * f)), c)
             for _, (a, b, i, j, r), c in shapes()[1:]]

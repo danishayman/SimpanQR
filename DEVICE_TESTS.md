@@ -12,7 +12,7 @@ Pending until run on actual devices. Use disposable synthetic payloads only. Rec
    - Drop: confirm the pop-up opens over the home screen, including with an empty wallet.
    - Choose: try Favorites, My QR, Others, a category of your own and individually ticked codes. Confirm only those cards appear, without labels or display names, and scan them from another device. Place two widgets with different choices and confirm they stay separate, including after a restart.
    - Cancel: leave with Back and by tapping outside. Confirm a new widget is not added and an existing one keeps its cards.
-   - Swipe: swipe up and down through every card, including with one card and with many. Confirm cards move with the finger without tilting or fading.
+   - Swipe: swipe up and down through every card, including with one card and with many. Confirm the stack always settles on one full card, with no edges of other cards showing, also after resizing.
    - Tap: tap different cards and confirm each opens full screen, with the app closed, open and locked.
    - Stay visible: leave the widget for a few hours, restart the launcher and force low memory. Confirm the cards are still shown.
    - Edit: on Android 12+, touch and hold, tap the edit button and change the choice. Add, edit, star, move and delete cards in the app and confirm the widget follows. Remove its last card, then tap the empty widget to choose again.

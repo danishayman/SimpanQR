@@ -125,24 +125,28 @@ private fun show(c: Context, m: AppWidgetManager, id: Int) {
         val pile = Pile(c,id,wide).apply { onCreate() }
         val items = RemoteViews.RemoteCollectionItems.Builder().setViewTypeCount(pile.viewTypeCount)
         for (at in 0 until pile.count) pile.getViewAt(at)?.let { items.addItem(at.toLong(),it) }
-        view.setRemoteAdapter(R.id.list,items.build())
+        view.setRemoteAdapter(R.id.stack,items.build())
     } else {
         // Each widget needs its own address, or Android shares one card list between them.
-        view.setRemoteAdapter(R.id.list,Intent(c,Cards::class.java)
+        view.setRemoteAdapter(R.id.stack,Intent(c,Cards::class.java)
             .setData(Uri.parse("simpanqr:${if (wide) "wide" else "large"}/$id")))
     }
-    view.setEmptyView(R.id.list,R.id.empty)
+    // Android draws the cards behind the front one a tenth higher and further right,
+    // unless they are as big as the widget. Room past the edges lets them be.
+    val room = (-ROOM * c.resources.displayMetrics.density).toInt()
+    view.setViewPadding(R.id.stack,0,0,room,room)
+    view.setEmptyView(R.id.stack,R.id.empty)
     // Each card adds its id to this, which needs a mutable intent.
     val open = Intent(c,MainActivity::class.java).setAction("my.simpan.SHOW").addFlags(
         Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-    view.setPendingIntentTemplate(R.id.list,PendingIntent.getActivity(c,0,open,PendingIntent.FLAG_UPDATE_CURRENT or
+    view.setPendingIntentTemplate(R.id.stack,PendingIntent.getActivity(c,0,open,PendingIntent.FLAG_UPDATE_CURRENT or
         if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0))
     val setup = Intent(c,Choose::class.java).setData(Uri.parse("simpanqr:choose/$id"))
         .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     view.setOnClickPendingIntent(R.id.empty,PendingIntent.getActivity(c,id,setup,
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
     m.updateAppWidget(id,view)
-    if (Build.VERSION.SDK_INT < 31) m.notifyAppWidgetViewDataChanged(id,R.id.list)
+    if (Build.VERSION.SDK_INT < 31) m.notifyAppWidgetViewDataChanged(id,R.id.stack)
 }
 
 /** One pixel per module. Stored images have a quiet zone four modules wide on each side. */
@@ -216,14 +220,13 @@ class Cards : RemoteViewsService() {
     }
 }
 
-private const val GAP = 8
-/** How much of the next card shows, so people can tell there is more. */
-private const val PEEK = 14
+private const val ROOM = 200
+/** Launchers round the widget's size, so cards are a little bigger to cover the ones behind. */
+private const val SPARE = 4
 
 private class Pile(val c: Context, val id: Int, val wide: Boolean) : RemoteViewsService.RemoteViewsFactory {
-    private class Page(val cards: List<Face>, val beside: Boolean, val size: Bitmap)
-    @Volatile private var page = Page(emptyList(),wide,shape(1,1))
-    private fun shape(w: Int, h: Int) = Bitmap.createBitmap(maxOf(1,w),maxOf(1,h),Bitmap.Config.ALPHA_8)
+    private class Page(val cards: List<Face>, val beside: Boolean, val width: Int, val height: Int)
+    @Volatile private var page = Page(emptyList(),wide,1,1)
 
     // Android may ask for cards right after creating this, without a change first.
     override fun onCreate() = onDataSetChanged()
@@ -234,8 +237,10 @@ private class Pile(val c: Context, val id: Int, val wide: Boolean) : RemoteViews
         fun side(key: String, other: Int) = size.getInt(key,0).takeIf { it > 0 } ?: other
         val w = side(if (upright) AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH,350)
         val h = side(if (upright) AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,
-            if (wide) 180 else 380) - if (cards.size > 1) GAP + PEEK else 0
-        page = Page(cards,w > h * 1.2f,shape(w / 2,h / 2))
+            if (wide) 180 else 380)
+        val density = c.resources.displayMetrics.density
+        fun pixels(side: Int) = ((side + SPARE) * density).toInt()
+        page = Page(cards,w > h * 1.2f,pixels(w),pixels(h))
     }
     override fun onDestroy() {}
     override fun getCount() = page.cards.size
@@ -249,7 +254,8 @@ private class Pile(val c: Context, val id: Int, val wide: Boolean) : RemoteViews
         val face = all.getOrNull(at) ?: return null
         val place = if (all.size > 1) "${at + 1} of ${all.size}" else ""
         val view = RemoteViews(c.packageName,if (now.beside) R.layout.card_wide else R.layout.card_large)
-        view.setImageViewBitmap(R.id.size,now.size)
+        view.setInt(R.id.size,"setWidth",now.width)
+        view.setInt(R.id.size,"setHeight",now.height)
         view.setInt(R.id.field,"setColorFilter",face.color)
         view.setImageViewBitmap(R.id.code,panel(face,budget(c,all.size)))
         view.setContentDescription(R.id.code,"${face.bank} QR code $place".trim())

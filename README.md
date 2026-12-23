@@ -25,7 +25,7 @@ When adding or editing a card, tap one of the common banks, **See all** to searc
 
 ## Widgets
 
-Android has two home-screen widgets: **SimpanQR Wide** (4x2) and **SimpanQR Large** (4x4). Each shows your cards in a list that you swipe up or down. Tap a card to open its QR code full screen in the app. If the app lock is on, you unlock first. There is no iOS widget, because iOS does not allow swiping inside one.
+Android has two home-screen widgets: **SimpanQR Wide** (4x2) and **SimpanQR Large** (4x4). Each shows one card at a time from a stack. Swipe down to lift the top card away and up to bring it back. Tap a card to open its QR code full screen in the app. If the app lock is on, you unlock first. There is no iOS widget, because iOS does not allow swiping inside one.
 
 - Drop a widget on the home screen and choose **Favorites**, a category or individual QR codes. If the app lock is on, you unlock first. Leaving without choosing cancels the new widget.
 - Favorites and sections follow later changes to your wallet. Individually chosen codes stay as picked until you change them or delete the cards.
