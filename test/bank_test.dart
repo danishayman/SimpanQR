@@ -68,14 +68,7 @@ void main() {
   test(
     'pink PNG, styled cards and display names preserve the original codewords',
     () async {
-      for (final name in [
-        '',
-        'RHB',
-        'Setel',
-        'Maybank',
-        'CIMB',
-        "Touch 'n Go eWallet",
-      ]) {
+      for (final name in ['', ...banks.map((b) => b.name)]) {
         final entry = card.update(
           bank: name,
           displayName: name.isEmpty ? '' : 'Sample Recipient Name For Testing',

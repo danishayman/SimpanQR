@@ -6,19 +6,19 @@ A Flutter wallet for standard QR codes. No account, server, analytics, ads or pa
 
 ## Bank designs and names
 
-In either wallet section, choose **Bank or e-wallet** when adding or editing a card. Search for your provider or choose **Custom color**. The 24 presets are original SimpanQR designs. They do not indicate bank endorsement or verify who owns a QR code.
+When adding or editing a card, choose **Bank or e-wallet** and search for your provider, or choose **Custom color**. Each of the 24 presets is styled like a counter stand, with its own colors, lettering and symbol around a pink QR frame. The symbols are drawn for SimpanQR. They are not official logos, do not indicate bank endorsement and do not verify who owns a QR code. The **DuitNow QR** and **Malaysia National QR** wording appears only when the saved code contains DuitNow's merchant identifier.
 
 Use **Label** for a private nickname. **Display name** is optional and visible under the QR in the wallet, fullscreen view and exported PNG. Leave it blank to omit your name. On home-screen widgets only the opted-in QR image appears. The bank and display name never change the encoded recipient. Always verify the recipient in your banking app before confirming a payment.
 
 ## Using the wallet
 
 - **My QR codes** holds your personal cards. **Others** keeps codes for people you pay often. Choose the section before importing, use a name as the label and star frequent contacts. Search, favorites, categories and manual reordering stay within the current section.
-- Use **Edit** to move a card. Moving clears its widget permissions unless you explicitly reselect a playlist. Both sections share one encrypted wallet, one app lock and one backup. Older wallets and exports open under My QR codes.
+- Use **Edit** to move or delete a card. Moving clears its widget permissions unless you explicitly reselect a playlist. Both sections share one encrypted wallet, one app lock and one backup. Older wallets and exports open under My QR codes.
 
-- Choose **Gallery** or **Files** and pick a local PNG or JPEG. For multiple distinct codes, select each one you want. Inspect the decoded preview and assign a label, category and color. A duplicate warning lets you cancel or keep a separate copy.
-- Swipe the deck, tap the star, filter or search by label and category. Use the sort menu for name, newest or custom order. In **Wallet settings → Reorder**, drag by the handles and save. Custom order also determines the playlist order.
+- Tap **+**, then choose **Gallery** or **Files** and pick a local PNG or JPEG. For multiple distinct codes, select each one you want. Inspect the decoded preview and assign a label, category and color. A duplicate warning lets you cancel or keep a separate copy.
+- Swipe left to throw the top card aside and right to bring it back, or use the arrows. Tap a card showing behind the stack to jump to it. Tap the magnifier for **All cards**, where you can search, sort by name or newest, and filter by category or favorites. A filter stays on for the stack until you clear it. In **Wallet settings → Reorder**, drag by the handles and save. Custom order also determines the playlist order.
 - Tap a card to enlarge it and temporarily raise screen brightness. Close to restore brightness. **Share PNG** verifies the image before handing it to the native share sheet. Choose an installed recipient such as WhatsApp or Telegram. Delivery and any recompression are controlled by the recipient app. Sending a message can require connectivity.
-- **Wallet settings → Enable lock** uses the operating system's biometric or device credential prompt. Lock manually from the app bar or leave the app. Returning from a system file picker may also require authentication.
+- **Wallet settings → Enable lock** uses the operating system's biometric or device credential prompt. Lock manually from **Wallet settings → Lock now** or leave the app. Returning from a system file picker may also require authentication.
 - **Back up** creates a passphrase-encrypted .sqb file. Choose a local destination. **Restore** checks the passphrase and all images before asking to replace the wallet. Restored entries have no widget permissions. Keep the passphrase separately. Losing the device key without an export can mean permanent data loss.
 
 ### Widgets and privacy

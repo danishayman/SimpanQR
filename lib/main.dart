@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -8,8 +9,12 @@ import 'package:local_auth/local_auth.dart';
 import 'package:share_plus/share_plus.dart';
 import 'scanner/scan.dart';
 import 'vault/vault.dart';
-import 'wallet/design.dart';
 import 'wallet/banks.dart';
+import 'wallet/cards_page.dart';
+import 'wallet/design.dart';
+import 'wallet/marks.dart';
+import 'wallet/stack.dart';
+import 'wallet/theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -29,10 +34,9 @@ class Wallet extends StatefulWidget {
 class _WalletState extends State<Wallet> with WidgetsBindingObserver {
   final navigator = GlobalKey<NavigatorState>();
   final messenger = GlobalKey<ScaffoldMessengerState>();
-  final search = TextEditingController();
   final auth = LocalAuthentication();
   List<CardData> cards = [];
-  String query = '', sort = 'Custom', category = 'All';
+  String sort = 'Custom', category = 'All';
   bool stars = false,
       locked = true,
       protected = true,
@@ -47,11 +51,9 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
       cards.where((c) => c.section == section).toList();
   void switchSection(Section next, {String? focus}) {
     FocusManager.instance.primaryFocus?.unfocus();
-    search.clear();
     setState(() {
       section = next;
       active = focus;
-      query = '';
       stars = false;
       category = 'All';
       sort = 'Custom';
@@ -79,7 +81,6 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
 
   @override
   void dispose() {
-    search.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -170,7 +171,7 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
     HapticFeedback.selectionClick();
   }
 
-  Future<bool> confirm(String title, String description) async =>
+  Future<bool> confirm(String title, String description, String action) async =>
       await showDialog<bool>(
         context: page,
         builder:
@@ -184,7 +185,7 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
                 ),
                 FilledButton(
                   onPressed: () => Navigator.pop(ctx, true),
-                  child: const Text('Continue'),
+                  child: Text(action),
                 ),
               ],
             ),
@@ -400,6 +401,7 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
       if (await confirm(
         'Replace wallet?',
         'Replace ${cards.length} entries with ${incoming.length} restored entries? All widget permissions will be cleared.',
+        'Replace',
       ))
         await save(incoming);
     } else {
@@ -409,25 +411,8 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
     }
   }
 
-  List<CardData> get visible {
-    final items =
-        inSection
-            .where(
-              (c) =>
-                  (!stars || c.favorite) &&
-                  (category == 'All' || category == c.category) &&
-                  '${c.label} ${c.category} ${c.bank} ${c.displayName}'
-                      .toLowerCase()
-                      .contains(query.toLowerCase()),
-            )
-            .toList();
-    if (sort == 'Name')
-      items.sort(
-        (a, b) => a.label.toLowerCase().compareTo(b.label.toLowerCase()),
-      );
-    if (sort == 'Newest') items.sort((a, b) => b.created.compareTo(a.created));
-    return items;
-  }
+  List<CardData> get visible =>
+      arrange(inSection, sort: sort, stars: stars, category: category);
 
   Future<void> reorder() async {
     final order = inSection;
@@ -457,10 +442,7 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
                         for (final c in order)
                           ListTile(
                             key: ValueKey(c.id),
-                            leading: Icon(
-                              Icons.wallet,
-                              color: styleFor(c).start,
-                            ),
+                            leading: BankChip(styleFor(c)),
                             title: Text(c.label),
                             subtitle: Text(
                               c.bank.isEmpty ? c.category : c.bank,
@@ -487,9 +469,6 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
 
   Future<void> settings(String action) async {
     switch (action) {
-      case 'Theme':
-        setState(() => mode = ThemeMode.values[(mode.index + 1) % 3]);
-        await Vault.storage.write(key: 'theme', value: mode.name);
       case 'Enable lock':
       case 'Disable lock':
         if (await authenticate()) {
@@ -511,346 +490,500 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
     }
   }
 
-  Widget home() {
-    final items = visible;
-    final index = items.indexWhere((c) => c.id == active);
-    final current = items.isEmpty ? null : items[index < 0 ? 0 : index];
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'SimpanQR',
-          style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: -1),
-        ),
-        leading: const Icon(Icons.wallet_rounded),
-        actions: [
-          if (protected)
-            IconButton(
-              tooltip: 'Lock now',
-              onPressed:
-                  () => setState(() {
-                    locked = true;
-                    gate ??= Completer<void>();
+  Future<void> star(CardData c) => task(
+    () => save([
+      for (final e in cards) e.id == c.id ? e.update(star: !e.favorite) : e,
+    ]),
+  );
+
+  Future<void> edit(CardData current) async {
+    var remove = false;
+    final edited = await editor(
+      page,
+      current,
+      onDelete:
+          () async =>
+              remove = await confirm(
+                'Delete this QR?',
+                current.label,
+                'Delete',
+              ),
+    );
+    if (remove) {
+      final items = visible;
+      final at = items.indexWhere((c) => c.id == current.id);
+      items.removeWhere((c) => c.id == current.id);
+      if (items.isNotEmpty) active = items[at < 1 ? 0 : at - 1].id;
+      await save([...cards]..removeWhere((c) => c.id == current.id));
+    } else if (edited != null) {
+      await save([for (final c in cards) c.id == current.id ? edited : c]);
+      if (edited.section != section) {
+        switchSection(edited.section, focus: edited.id);
+      }
+    }
+  }
+
+  Future<void> browse() async {
+    final id = await Navigator.push<String>(
+      page,
+      MaterialPageRoute(
+        builder:
+            (_) => CardsPage(
+              section: section,
+              cards: () => inSection,
+              sort: sort,
+              stars: stars,
+              category: category,
+              onFilter:
+                  (order, favorites, group) => setState(() {
+                    sort = order;
+                    stars = favorites;
+                    category = group;
                   }),
-              icon: const Icon(Icons.lock_outline),
+              onStar: star,
             ),
-          PopupMenuButton<String>(
-            tooltip: 'Wallet settings',
-            onSelected: (v) => task(() => settings(v)),
-            itemBuilder:
-                (_) => [
-                  for (final s in [
-                    'Theme',
-                    protected ? 'Disable lock' : 'Enable lock',
-                    'Reorder',
-                    'Back up',
-                    'Restore',
-                  ])
-                    PopupMenuItem(
-                      value: s,
-                      child: Text(s == 'Theme' ? 'Theme · ${mode.name}' : s),
-                    ),
-                ],
-          ),
-        ],
       ),
-      body: SafeArea(
-        child: Stack(
-          children: [
-            AbsorbPointer(
-              absorbing: busy,
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 600),
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 14),
-                        child: SectionPicker(section, switchSection),
+    );
+    if (id != null) setState(() => active = id);
+  }
+
+  Future<void> sheet(String title, List<Widget> Function(BuildContext) rows) =>
+      showModalBottomSheet<String>(
+        context: page,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder:
+            (ctx) => SafeArea(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(12, 24, 12, 16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                      child: Text(
+                        title,
+                        style: const TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                      if (inSection.isNotEmpty) ...[
-                        TextField(
-                          controller: search,
-                          decoration: InputDecoration(
-                            hintText:
-                                section == Section.mine
-                                    ? 'Search my codes'
-                                    : 'Search people',
-                            filled: true,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(24),
-                              borderSide: BorderSide.none,
-                            ),
-                            prefixIcon: const Icon(Icons.search),
-                            suffixIcon: PopupMenuButton<String>(
-                              tooltip: 'Sort',
-                              icon: const Icon(Icons.sort),
-                              onSelected: (v) => setState(() => sort = v),
-                              itemBuilder:
-                                  (_) => [
-                                    for (final s in [
-                                      'Custom',
-                                      'Name',
-                                      'Newest',
-                                    ])
-                                      CheckedPopupMenuItem(
-                                        value: s,
-                                        checked: sort == s,
-                                        child: Text(s),
-                                      ),
-                                  ],
-                            ),
-                          ),
-                          onChanged: (v) => setState(() => query = v),
-                        ),
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          child: Row(
-                            children: [
-                              FilterChip(
-                                label: const Text('★ Favorites'),
-                                selected: stars,
-                                onSelected: (v) => setState(() => stars = v),
-                              ),
-                              for (final s in {
-                                'All',
-                                ...inSection.map((c) => c.category),
-                              })
-                                Padding(
-                                  padding: const EdgeInsets.only(left: 8),
-                                  child: ChoiceChip(
-                                    label: Text(s),
-                                    selected: s == category,
-                                    onSelected:
-                                        (_) => setState(() => category = s),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ],
-                      if (current == null)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            vertical: 64,
-                            horizontal: 16,
-                          ),
-                          child: Column(
-                            children: [
-                              Icon(
-                                Icons.qr_code_2_rounded,
-                                size: 96,
-                                color: Theme.of(page).colorScheme.primary,
-                              ),
-                              const SizedBox(height: 18),
-                              Text(
-                                inSection.isEmpty
-                                    ? (section == Section.others
-                                        ? 'Who do you pay often?'
-                                        : 'Your first QR goes here')
-                                    : 'No matching codes',
-                                textAlign: TextAlign.center,
-                                style: Theme.of(page).textTheme.headlineSmall,
-                              ),
-                              if (inSection.isEmpty)
-                                Padding(
-                                  padding: const EdgeInsets.all(16),
-                                  child: Text(
-                                    section == Section.others
-                                        ? 'Add their QR below and label it with their name. Star frequent contacts to find them quickly.'
-                                        : 'Add a PNG or JPEG from your photos or files. Your wallet stays on this device.',
-                                    textAlign: TextAlign.center,
-                                  ),
-                                ),
-                            ],
-                          ),
-                        )
-                      else ...[
-                        SizedBox(
-                          height: (MediaQuery.sizeOf(page).height * .46).clamp(
-                            310,
-                            460,
-                          ),
-                          child: Deck(
-                            items,
-                            current.id,
-                            (id) => setState(() => active = id),
-                            (c) => Navigator.push(
-                              page,
-                              MaterialPageRoute(
-                                builder: (_) => Presentation(c),
-                              ),
-                            ),
-                            (c) => task(
-                              () => save([
-                                for (final e in cards)
-                                  e == c ? e.update(star: !e.favorite) : e,
-                              ]),
-                            ),
-                          ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Text(
-                            '${items.indexOf(current) + 1}  /  ${items.length}',
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
-                        Wrap(
-                          alignment: WrapAlignment.center,
-                          spacing: 4,
-                          children: [
-                            FilledButton.icon(
-                              onPressed: () => task(() => share(current)),
-                              icon: const Icon(Icons.ios_share),
-                              label: const Text('Share PNG'),
-                            ),
-                            IconButton(
-                              tooltip: 'Edit',
-                              onPressed:
-                                  () => task(() async {
-                                    final edited = await editor(page, current);
-                                    if (edited != null) {
-                                      await save([
-                                        for (final c in cards)
-                                          c == current ? edited : c,
-                                      ]);
-                                      if (edited.section != section)
-                                        switchSection(
-                                          edited.section,
-                                          focus: edited.id,
-                                        );
-                                    }
-                                  }),
-                              icon: const Icon(Icons.edit_outlined),
-                            ),
-                            IconButton(
-                              tooltip: 'Delete',
-                              onPressed:
-                                  () => task(() async {
-                                    if (await confirm(
-                                      'Delete this QR?',
-                                      current.label,
-                                    ))
-                                      await save([...cards]..remove(current));
-                                  }),
-                              icon: const Icon(Icons.delete_outline),
-                            ),
-                          ],
-                        ),
-                      ],
-                      const SizedBox(height: 22),
-                      Wrap(
-                        alignment: WrapAlignment.center,
-                        spacing: 10,
-                        children: [
-                          for (final s in ['Gallery', 'Files'])
-                            OutlinedButton.icon(
-                              onPressed: () => task(() => settings(s)),
-                              icon: Icon(
-                                s == 'Gallery'
-                                    ? Icons.add_photo_alternate_outlined
-                                    : Icons.folder_outlined,
-                              ),
-                              label: Text(s),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
+                    ),
+                    ...rows(ctx),
+                  ],
                 ),
               ),
             ),
-            if (busy) const LinearProgressIndicator(),
+      ).then((action) async {
+        if (action == 'Lock now') {
+          setState(() {
+            locked = true;
+            gate ??= Completer<void>();
+          });
+        } else if (action != null) {
+          await task(() => settings(action));
+        }
+      });
+
+  Widget row(
+    BuildContext ctx,
+    IconData icon,
+    String action, {
+    String? note,
+    bool enabled = true,
+  }) => ListTile(
+    enabled: enabled,
+    leading: Icon(icon),
+    title: Text(action, style: const TextStyle(fontSize: 17)),
+    subtitle: note == null ? null : Text(note),
+    onTap: () => Navigator.pop(ctx, action),
+  );
+
+  Future<void> addSheet() => sheet(
+    'Add a QR code',
+    (ctx) => [
+      row(ctx, Icons.photo_outlined, 'Gallery', note: 'Pick from your photos'),
+      row(ctx, Icons.folder_outlined, 'Files', note: 'Pick a PNG or JPEG'),
+    ],
+  );
+
+  Future<void> menu() => sheet(
+    'Wallet settings',
+    (ctx) => [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+        child: StatefulBuilder(
+          builder:
+              (_, refresh) => Track([
+                for (final m in ThemeMode.values)
+                  Pill(
+                    const ['System', 'Light', 'Dark'][m.index],
+                    m == mode,
+                    () {
+                      setState(() => mode = m);
+                      refresh(() {});
+                      Vault.storage.write(key: 'theme', value: m.name);
+                    },
+                  ),
+              ]),
+        ),
+      ),
+      if (protected) row(ctx, Icons.lock_outline, 'Lock now'),
+      row(
+        ctx,
+        protected ? Icons.lock_open_outlined : Icons.fingerprint,
+        protected ? 'Disable lock' : 'Enable lock',
+      ),
+      row(ctx, Icons.swap_vert, 'Reorder', enabled: inSection.length > 1),
+      row(ctx, Icons.save_alt, 'Back up'),
+      row(ctx, Icons.settings_backup_restore, 'Restore'),
+    ],
+  );
+
+  Widget header(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(12, 8, 8, 4),
+    child: Row(
+      children: [
+        Expanded(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Row(
+              children: [
+                for (final option in Section.values)
+                  Semantics(
+                    selected: option == section,
+                    child: TextButton(
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        foregroundColor: Theme.of(context).colorScheme.onSurface
+                            .withValues(alpha: option == section ? 1 : .72),
+                        textStyle: TextStyle(
+                          fontSize: 22,
+                          letterSpacing: -.4,
+                          fontWeight:
+                              option == section
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                        ),
+                      ),
+                      onPressed:
+                          option == section
+                              ? () {}
+                              : () => switchSection(option),
+                      child: Text(option.title),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        if (inSection.isNotEmpty)
+          IconButton(
+            tooltip: 'Search all cards',
+            onPressed: browse,
+            icon: const Icon(Icons.search),
+          ),
+        IconButton(
+          tooltip: 'Wallet settings',
+          onPressed: menu,
+          icon: const Icon(Icons.tune),
+        ),
+      ],
+    ),
+  );
+
+  Widget empty() {
+    final filtered = inSection.isNotEmpty;
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          children: [
+            const Emblem(),
+            const SizedBox(height: 28),
+            Text(
+              filtered
+                  ? 'No matching codes'
+                  : section == Section.others
+                  ? 'Who do you pay often?'
+                  : 'Your first QR goes here',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 28,
+                height: 1.15,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -.7,
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (filtered)
+              FilledButton(
+                onPressed: clearFilters,
+                child: const Text('Show all cards'),
+              )
+            else ...[
+              Text(
+                section == Section.others
+                    ? 'Add their QR below and label it with their name. Star frequent contacts to find them quickly.'
+                    : 'Add a PNG or JPEG from your photos or files. Your wallet stays on this device.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 16, height: 1.45),
+              ),
+              const SizedBox(height: 24),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  for (final s in ['Gallery', 'Files'])
+                    FilledButton.icon(
+                      onPressed: () => task(() => settings(s)),
+                      icon: Icon(
+                        s == 'Gallery'
+                            ? Icons.photo_outlined
+                            : Icons.folder_outlined,
+                      ),
+                      label: Text(s),
+                    ),
+                ],
+              ),
+            ],
           ],
         ),
       ),
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    ThemeData theme(Brightness b) => ThemeData(
-      useMaterial3: true,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: const Color(0xff006859),
-        brightness: b,
+  void clearFilters() => setState(() {
+    stars = false;
+    category = 'All';
+  });
+
+  Widget actions(BuildContext context, CardData current) {
+    final style = IconButton.styleFrom(
+      fixedSize: const Size.square(56),
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      foregroundColor: Theme.of(context).colorScheme.onSurface,
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+      child: Row(
+        children: [
+          Expanded(
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(minimumSize: const Size(64, 56)),
+              onPressed: () => task(() => share(current)),
+              icon: const Icon(Icons.ios_share),
+              label: const Text('Share PNG', maxLines: 1),
+            ),
+          ),
+          const SizedBox(width: 10),
+          IconButton(
+            tooltip: 'Edit',
+            style: style,
+            onPressed: () => task(() => edit(current)),
+            icon: const Icon(Icons.edit_outlined),
+          ),
+          const SizedBox(width: 10),
+          IconButton(
+            tooltip: 'Add a QR code',
+            style: style,
+            onPressed: addSheet,
+            icon: const Icon(Icons.add),
+          ),
+        ],
       ),
     );
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      navigatorKey: navigator,
-      scaffoldMessengerKey: messenger,
-      themeMode: mode,
-      theme: theme(Brightness.light),
-      darkTheme: theme(Brightness.dark),
-      builder:
-          (ctx, child) => Stack(
-            children: [
-              Offstage(offstage: locked || hidden, child: child!),
-              if (locked || hidden)
-                Positioned.fill(
-                  child: Material(
-                    child: Center(
+  }
+
+  Widget counter(List<CardData> items, int at) {
+    final filters = [if (stars) 'Favorites', if (category != 'All') category];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          IconButton(
+            tooltip: 'Previous card',
+            onPressed:
+                at == 0
+                    ? null
+                    : () => setState(() => active = items[at - 1].id),
+            icon: const Icon(Icons.chevron_left),
+          ),
+          Flexible(
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                [
+                  '${at + 1} of ${items.length}',
+                  if (filters.isNotEmpty) filters.join(', '),
+                ].join(' · '),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+          if (filters.isNotEmpty)
+            IconButton(
+              tooltip: 'Clear filter',
+              onPressed: clearFilters,
+              icon: const Icon(Icons.close, size: 20),
+            ),
+          IconButton(
+            tooltip: 'Next card',
+            onPressed:
+                at == items.length - 1
+                    ? null
+                    : () => setState(() => active = items[at + 1].id),
+            icon: const Icon(Icons.chevron_right),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Reads the theme from its own context, so it repaints when that changes.
+  Widget home(BuildContext context) {
+    final items = visible;
+    final index = items.indexWhere((c) => c.id == active);
+    final at = index < 0 ? 0 : index;
+    final current = items.isEmpty ? null : items[at];
+    final theme = Theme.of(context);
+    final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
+    return AnnotatedRegion(
+      value: bars(theme.brightness == Brightness.dark),
+      child: Scaffold(
+        body: AnimatedContainer(
+          duration: Duration(milliseconds: calm(context) ? 0 : 450),
+          curve: Curves.easeOut,
+          color:
+              current == null
+                  ? theme.colorScheme.surface
+                  : wash(styleFor(current), theme.brightness),
+          child: SafeArea(
+            child: Stack(
+              children: [
+                AbsorbPointer(
+                  absorbing: busy,
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 600),
                       child:
-                          hidden
-                              ? const Icon(Icons.wallet)
-                              : FilledButton.icon(
-                                onPressed:
-                                    authenticating ? null : () => unlock(),
-                                icon: const Icon(Icons.lock),
-                                label: const Text('Unlock SimpanQR'),
+                          current == null
+                              ? Column(
+                                children: [
+                                  header(context),
+                                  Expanded(child: empty()),
+                                ],
+                              )
+                              : LayoutBuilder(
+                                // Short or landscape screens scroll instead of
+                                // shrinking the QR below a scannable size.
+                                builder:
+                                    (_, box) => SingleChildScrollView(
+                                      child: SizedBox(
+                                        height: max(
+                                          box.maxHeight,
+                                          500 + 100 * scale,
+                                        ),
+                                        child: Column(
+                                          children: [
+                                            header(context),
+                                            Expanded(
+                                              child: CardStack(
+                                                items,
+                                                current.id,
+                                                (id) =>
+                                                    setState(() => active = id),
+                                                present,
+                                                star,
+                                              ),
+                                            ),
+                                            actions(context, current),
+                                            counter(items, at),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
                               ),
                     ),
                   ),
                 ),
-            ],
+                if (busy) const LinearProgressIndicator(),
+              ],
+            ),
           ),
-      home: Builder(builder: (_) => ready ? home() : const Scaffold()),
+        ),
+      ),
     );
   }
-}
 
-class Deck extends StatefulWidget {
-  final List<CardData> items;
-  final String current;
-  final ValueChanged<String> changed;
-  final ValueChanged<CardData> open, star;
-  Deck(this.items, this.current, this.changed, this.open, this.star)
-    : super(key: ValueKey(items.map((e) => e.id).join()));
-  @override
-  State<Deck> createState() => _DeckState();
-}
-
-class _DeckState extends State<Deck> {
-  late final controller = PageController(
-    initialPage: widget.items.indexWhere((e) => e.id == widget.current),
-    viewportFraction: .94,
-    keepPage: false,
+  void present(CardData c) => Navigator.push(
+    page,
+    MaterialPageRoute(
+      builder: (_) => Presentation(c, onShare: () => task(() => share(c))),
+    ),
   );
-  @override
-  void dispose() {
-    controller.dispose();
-    super.dispose();
-  }
+
+  Widget cover() => Material(
+    child: SafeArea(
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            children: [
+              const Emblem(),
+              if (!hidden) ...[
+                const SizedBox(height: 28),
+                const Text(
+                  'SimpanQR',
+                  style: TextStyle(
+                    fontSize: 36,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -1.2,
+                  ),
+                ),
+                const SizedBox(height: 28),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(240, 56),
+                  ),
+                  onPressed: authenticating ? null : () => unlock(),
+                  icon: const Icon(Icons.lock),
+                  label: const Text('Unlock SimpanQR'),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 
   @override
-  Widget build(BuildContext context) => PageView.builder(
-    controller: controller,
-    allowImplicitScrolling: true,
-    itemCount: widget.items.length,
-    onPageChanged: (i) {
-      HapticFeedback.selectionClick();
-      widget.changed(widget.items[i].id);
-    },
-    itemBuilder: (_, i) {
-      final c = widget.items[i];
-      return AnimatedScale(
-        duration: const Duration(milliseconds: 180),
-        scale: c.id == widget.current ? 1 : .95,
-        child: WalletCard(c, () => widget.open(c), () => widget.star(c)),
-      );
-    },
+  Widget build(BuildContext context) => MaterialApp(
+    debugShowCheckedModeBanner: false,
+    navigatorKey: navigator,
+    scaffoldMessengerKey: messenger,
+    themeMode: mode,
+    theme: susun(Brightness.light),
+    darkTheme: susun(Brightness.dark),
+    builder:
+        (ctx, child) => Stack(
+          children: [
+            Offstage(offstage: locked || hidden, child: child!),
+            if (locked || hidden) Positioned.fill(child: cover()),
+          ],
+        ),
+    home: Builder(
+      builder: (context) => ready ? home(context) : const Scaffold(),
+    ),
   );
 }

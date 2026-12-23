@@ -1,4 +1,4 @@
 <resources>
-<style name="LaunchTheme" parent="Theme.AppCompat.DayNight.NoActionBar"><item name="android:windowBackground">#092B31</item></style>
+<style name="LaunchTheme" parent="Theme.AppCompat.DayNight.NoActionBar"><item name="android:windowBackground">#FFFFFF</item></style>
 <style name="NormalTheme" parent="Theme.AppCompat.DayNight.NoActionBar"/>
 </resources>
