@@ -2,7 +2,7 @@ name: Publish verified APK
 on:
   push:
     branches: [main]
-    paths: ['releases/v1.4.1.md']
+    paths: ['releases/v1.5.0.md']
   workflow_dispatch:
 permissions:
   actions: read
@@ -15,10 +15,10 @@ jobs:
     env:
       GH_REPO: ${{ github.repository }}
       GH_TOKEN: ${{ github.token }}
-      SOURCE: 194621e51e939f43d443a31f323a604e613f3b92
-      BUILD: '51273435399'
+      SOURCE: a415e09f29bdb909891c01dc8d3f4edc578681ba
+      BUILD: '51287441309'
       EXPECTED: 1d4c0a7f340d2457987346e64120a6bd4043c175d3f1b2fe4e8907a3d06508fa
-      APK: SimpanQR-1.4.1.apk
+      APK: SimpanQR-1.5.0.apk
     steps:
       - name: Verify source and download tested APK
         run: |
@@ -29,19 +29,19 @@ jobs:
           cp package/app-release.apk "$APK"
           echo "$EXPECTED  $APK" > SHA256SUMS.txt
           sha256sum --check SHA256SUMS.txt
-          gh api "repos/$GH_REPO/contents/releases/v1.4.1.md?ref=$GITHUB_SHA" --jq .content | base64 -d > notes.md
+          gh api "repos/$GH_REPO/contents/releases/v1.5.0.md?ref=$GITHUB_SHA" --jq .content | base64 -d > notes.md
           test -s notes.md
       - name: Create release and verify published assets
         run: |
           set -euo pipefail
           gh api "repos/$GH_REPO/compare/$SOURCE...$GITHUB_SHA" --jq '.files[].filename' > changes.txt
-          if grep -Fxv -e releases/v1.4.1.md -e .github/workflows/release.yml changes.txt; then exit 1; fi
-          if ! gh release view v1.4.1 >/dev/null 2>&1; then
-            gh release create v1.4.1 "$APK" SHA256SUMS.txt --target "$GITHUB_SHA" --title "SimpanQR v1.4.1 · Permanent signing key" --notes-file notes.md
+          if grep -Fxv -e releases/v1.5.0.md -e .github/workflows/release.yml changes.txt; then exit 1; fi
+          if ! gh release view v1.5.0 >/dev/null 2>&1; then
+            gh release create v1.5.0 "$APK" SHA256SUMS.txt --target "$GITHUB_SHA" --title "SimpanQR v1.5.0 · Swipeable widget and simpler Add card" --notes-file notes.md
           fi
-          test "$(gh api "repos/$GH_REPO/commits/v1.4.1" --jq .sha)" = "$GITHUB_SHA"
-          gh release view v1.4.1 --json url,isDraft,assets --jq '.url, .isDraft, (.assets[] | .url)'
-          gh release download v1.4.1 -D published -p "$APK" -p SHA256SUMS.txt
+          test "$(gh api "repos/$GH_REPO/commits/v1.5.0" --jq .sha)" = "$GITHUB_SHA"
+          gh release view v1.5.0 --json url,isDraft,assets --jq '.url, .isDraft, (.assets[] | .url)'
+          gh release download v1.5.0 -D published -p "$APK" -p SHA256SUMS.txt
           cmp SHA256SUMS.txt published/SHA256SUMS.txt
           cd published
           sha256sum -c SHA256SUMS.txt
