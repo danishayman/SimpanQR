@@ -24,21 +24,22 @@ import android.util.AtomicFile
 import android.view.View
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
+import androidx.annotation.RequiresApi
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
 import java.util.concurrent.Executors
 import kotlin.math.sqrt
 
-private const val PINK = 0xffd60062.toInt()
-private const val NIGHT = 0xff17171c.toInt()
+internal const val PINK = 0xffd60062.toInt()
+internal const val NIGHT = 0xff17171c.toInt()
 /** Opens a snapshot that has card ids. Older ones start with their number of cards. */
 private const val MARKED = -3
 /** Version 1.6.0 stored no notes or names. */
 private const val UNNAMED = -2
 
 /** A card the user allowed on the home screen, outside the app lock. */
-private class Face(val id: String, val color: Int, val bank: String, val logo: ByteArray, val png: ByteArray,
+internal class Face(val id: String, val color: Int, val bank: String, val logo: ByteArray, val png: ByteArray,
     val notes: String = "", val name: String = "")
 
 private fun snapshot(c: Context, id: Int) = AtomicFile(File(c.noBackupFilesDir,"widget-$id"))
@@ -110,20 +111,34 @@ internal fun publish(c: Context, id: Int, choice: String, rows: List<*>) {
     val manager = AppWidgetManager.getInstance(c)
     if (manager.getAppWidgetInfo(id) == null) return
     choices(c).edit().putString("$id",choice).apply()
+    val old = try { snapshot(c,id).readFully() } catch (_: Exception) { null }
     try {
         write(c,id,rows)
+        // Drawing the same cards again would only move the widget back to its first card.
+        if (old != null && choices(c).getBoolean("$id drawn",false) && old.contentEquals(snapshot(c,id).readFully())) return
+        choices(c).edit().remove("$id drawn").apply()
     } catch (e: Exception) {
         // An empty widget is better than one that still shows a deleted card.
         snapshot(c,id).delete()
+        paint(c,manager,id)
         throw e
-    } finally {
-        // Drawing the cards takes a moment, so it must not hold up the app.
-        painter.execute { try { show(c.applicationContext,manager,id) } catch (_: Exception) {} }
     }
+    paint(c,manager,id)
 }
+
+/** Drawing the cards takes a moment, so it must not hold up the app. */
+private fun paint(c: Context, m: AppWidgetManager, id: Int) =
+    painter.execute { try { show(c.applicationContext,m,id) } catch (_: Exception) {} }
 
 private fun show(c: Context, m: AppWidgetManager, id: Int) {
     val wide = m.getAppWidgetInfo(id)?.provider?.className == Wide::class.java.name
+    if (Build.VERSION.SDK_INT >= 36) {
+        val slide = try { slide(c,id,wide) } catch (_: Exception) { null }
+        if (slide != null) {
+            m.updateAppWidget(id,slide)
+            return choices(c).edit().putBoolean("$id drawn",true).apply()
+        }
+    }
     val view = RemoteViews(c.packageName,R.layout.widget)
     if (Build.VERSION.SDK_INT >= 31) {
         // The widget holds its cards itself. Fetching them from a service can leave
@@ -143,9 +158,7 @@ private fun show(c: Context, m: AppWidgetManager, id: Int) {
     view.setViewPadding(R.id.stack,0,0,room,room)
     view.setEmptyView(R.id.stack,R.id.empty)
     // Each card adds its id to this, which needs a mutable intent.
-    val open = Intent(c,MainActivity::class.java).setAction("my.simpan.SHOW").addFlags(
-        Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-    view.setPendingIntentTemplate(R.id.stack,PendingIntent.getActivity(c,0,open,PendingIntent.FLAG_UPDATE_CURRENT or
+    view.setPendingIntentTemplate(R.id.stack,PendingIntent.getActivity(c,0,open(c),PendingIntent.FLAG_UPDATE_CURRENT or
         if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0))
     val setup = Intent(c,Choose::class.java).setData(Uri.parse("simpanqr:choose/$id"))
         .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -155,8 +168,44 @@ private fun show(c: Context, m: AppWidgetManager, id: Int) {
     if (Build.VERSION.SDK_INT < 31) m.notifyAppWidgetViewDataChanged(id,R.id.stack)
 }
 
+/** Cards that move with the finger, or null if they do not fit in one widget. */
+@RequiresApi(36)
+private fun slide(c: Context, id: Int, wide: Boolean): RemoteViews? {
+    val page = page(c,id,wide,0)
+    if (page.cards.isEmpty()) return null
+    val drawn = Slide(c,page.cards,page.width,page.height).draw() ?: return null
+    val cards = RemoteViews(RemoteViews.DrawInstructions.Builder(listOf(drawn)).build())
+    page.cards.forEachIndexed { at, face ->
+        val open = open(c).putExtra("card",face.id).setData(Uri.parse("simpanqr:card/$id/$at"))
+        cards.setOnClickPendingIntent(at + 1,PendingIntent.getActivity(c,0,open,
+            PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+    }
+    return RemoteViews(c.packageName,R.layout.widget_slide).apply {
+        removeAllViews(R.id.stage)
+        addView(R.id.stage,cards)
+    }
+}
+
+private fun open(c: Context) = Intent(c,MainActivity::class.java).setAction("my.simpan.SHOW").addFlags(
+    Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
+internal class Page(val cards: List<Face>, val beside: Boolean, val width: Int, val height: Int)
+
+/** The cards of a widget and their size in pixels. */
+private fun page(c: Context, id: Int, wide: Boolean, spare: Int): Page {
+    val size = AppWidgetManager.getInstance(c).getAppWidgetOptions(id)
+    val upright = c.resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
+    fun side(key: String, other: Int) = size.getInt(key,0).takeIf { it > 0 } ?: other
+    val w = side(if (upright) AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH,350)
+    val h = side(if (upright) AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,
+        if (wide) 180 else 380)
+    val density = c.resources.displayMetrics.density
+    fun pixels(side: Int) = ((side + spare) * density).toInt()
+    return Page(faces(c,id).take(50),w > h * 1.2f,pixels(w),pixels(h))
+}
+
 /** One pixel per module. Stored images have a quiet zone four modules wide on each side. */
-private fun modules(png: ByteArray): Bitmap {
+internal fun modules(png: ByteArray): Bitmap {
     val image = BitmapFactory.decodeByteArray(png,0,png.size)
     val edge = (0 until image.width).firstOrNull { image.getPixel(it,it) and 0xff < 128 } ?: 0
     val pitch = edge / 4
@@ -173,7 +222,7 @@ private fun budget(c: Context, count: Int): Int =
     c.resources.displayMetrics.run { widthPixels * heightPixels } * 4 / count
 
 private const val LOGO = 240
-private fun logo(face: Face): Bitmap? {
+internal fun logo(face: Face): Bitmap? {
     if (face.logo.isEmpty()) return null
     val image = BitmapFactory.decodeByteArray(face.logo,0,face.logo.size)
     val scale = minOf(1f,LOGO.toFloat() / image.width)
@@ -210,7 +259,7 @@ open class Deck : AppWidgetProvider() {
         val edit = choices(c).edit()
         for (id in ids) {
             snapshot(c,id).delete()
-            edit.remove("$id")
+            edit.remove("$id").remove("$id drawn")
         }
         edit.apply()
     }
@@ -230,23 +279,13 @@ private const val ROOM = 200
 /** Launchers round the widget's size, so cards are a little bigger to cover the ones behind. */
 private const val SPARE = 4
 
-private class Pile(val c: Context, val id: Int, val wide: Boolean) : RemoteViewsService.RemoteViewsFactory {
-    private class Page(val cards: List<Face>, val beside: Boolean, val width: Int, val height: Int)
+internal class Pile(val c: Context, val id: Int, val wide: Boolean) : RemoteViewsService.RemoteViewsFactory {
     @Volatile private var page = Page(emptyList(),wide,1,1)
 
     // Android may ask for cards right after creating this, without a change first.
     override fun onCreate() = onDataSetChanged()
     override fun onDataSetChanged() {
-        val cards = faces(c,id).take(50)
-        val size = AppWidgetManager.getInstance(c).getAppWidgetOptions(id)
-        val upright = c.resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
-        fun side(key: String, other: Int) = size.getInt(key,0).takeIf { it > 0 } ?: other
-        val w = side(if (upright) AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH,350)
-        val h = side(if (upright) AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,
-            if (wide) 180 else 380)
-        val density = c.resources.displayMetrics.density
-        fun pixels(side: Int) = ((side + SPARE) * density).toInt()
-        page = Page(cards,w > h * 1.2f,pixels(w),pixels(h))
+        page = page(c,id,wide,SPARE)
     }
     override fun onDestroy() {}
     override fun getCount() = page.cards.size

@@ -43,11 +43,10 @@ const banks = [
     'maybank',
     Color(0xff201703),
   ),
-  // Wordmarks in a plain typeface, not the providers' own logos.
   BankStyle(
     'MAE',
-    Color(0xffffd400),
-    Color(0xff17171c),
+    Color(0xffffde00),
+    Color(0xff000000),
     'mae',
     Color(0xff201703),
   ),
