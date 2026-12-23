@@ -6,18 +6,15 @@ import 'package:simpanqr/main.dart';
 import 'package:simpanqr/scanner/scan.dart';
 import 'package:simpanqr/vault/vault.dart';
 import 'package:simpanqr/wallet/design.dart';
-import 'package:simpanqr/wallet/widgets.dart';
 import 'scan_test.dart' show sample;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final bus = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   tearDown(() => bus.setMockMethodCallHandler(bridge, null));
-  testWidgets('editing moves a contact and clears previously enabled widgets', (
-    tester,
-  ) async {
+  testWidgets('moving an existing card keeps its details', (tester) async {
     final code = SymbolData(renderGrid(sample('friend')), '', 'friend');
-    final card = CardData(code, 'Friend', 'People', 1, playlists: [1]);
+    final card = CardData(code, 'Friend', '', 1, displayName: 'Aina');
     CardData? moved;
     await tester.pumpWidget(
       MaterialApp(
@@ -43,12 +40,35 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(moved?.section, Section.others);
-    expect(moved?.playlists, isEmpty);
+    expect(moved?.displayName, 'Aina');
     expect(moved?.label, 'Friend');
   });
-  testWidgets('locked startup never asks for wallet or widget data', (
+  testWidgets('adding shows the original image, which can be enlarged', (
     tester,
   ) async {
+    final code = SymbolData(renderGrid(sample('shop')), '', 'shop');
+    Widget page(Uint8List? photo) => MaterialApp(
+      home: EditorPage(
+        CardData(code, '', 'Other', 0),
+        null,
+        photo != null,
+        null,
+        photo: photo,
+      ),
+    );
+    await tester.pumpWidget(page(code.png));
+    expect(find.byType(SourcePhoto).hitTestable(), findsOneWidget);
+    await tester.tap(find.byType(SourcePhoto));
+    await tester.pumpAndSettle();
+    expect(find.byType(InteractiveViewer), findsOneWidget);
+    await tester.tap(find.byType(CloseButton));
+    await tester.pumpAndSettle();
+    expect(find.text('Add card'), findsOneWidget);
+    await tester.pumpWidget(page(null));
+    expect(find.byType(SourcePhoto), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('locked startup never asks for wallet data', (tester) async {
     FlutterSecureStorage.setMockInitialValues({'lock': 'yes'});
     final calls = <String>[];
     bus.setMockMethodCallHandler(bridge, (call) async {
@@ -61,49 +81,6 @@ void main() {
     expect(find.text('Gallery'), findsNothing);
     expect(calls, isEmpty);
   });
-  test(
-    'widget channel excludes private entries and clears revoked data',
-    () async {
-      final calls = <MethodCall>[];
-      bus.setMockMethodCallHandler(bridge, (call) async {
-        calls.add(call);
-        return null;
-      });
-      final c = CardData(
-        SymbolData(Uint8List.fromList([3]), 'sensitive', 'secret'),
-        'Name',
-        'Group',
-        0,
-      );
-      final shown = c.update(
-        lists: [1, 2],
-        bank: 'RHB',
-        displayName: 'Recipient',
-      );
-      await Vault.publish(await widgetCards([c, shown]));
-      final row = (calls.single.arguments as List).single as Map;
-      expect(row.keys.toSet(), {
-        'lists',
-        'png',
-        'bank',
-        'logo',
-        'start',
-        'end',
-        'ink',
-        'national',
-      });
-      expect(row['lists'], [1, 2]);
-      expect(row['png'], [3]);
-      expect(row['bank'], 'RHB');
-      expect(row['logo'], isNotEmpty);
-      for (final secret in ['Name', 'Group', 'Recipient', 'secret'])
-        expect(row.values, isNot(contains(secret)));
-      await Vault.publish(await widgetCards([c]));
-      expect(calls.last.arguments, isEmpty);
-      await Vault.publish([]);
-      expect(calls.last.arguments, isEmpty);
-    },
-  );
   testWidgets('narrow card at double font size has labeled controls', (
     tester,
   ) async {

@@ -18,7 +18,6 @@ CardData entry(
   String text = 'fixture',
   String bank = '',
   String name = '',
-  String category = 'Food',
   Section section = Section.mine,
 }) {
   final grid = sample(text);
@@ -26,7 +25,7 @@ CardData entry(
   return CardData(
     SymbolData(renderGrid(grid), decoded.$1, decoded.$2),
     label,
-    category,
+    '',
     0,
     bank: bank,
     displayName: name,
@@ -37,7 +36,7 @@ CardData entry(
 /// Opens the real app over a real encrypted vault in a temporary folder.
 Future<void> launch(WidgetTester tester, List<CardData> cards) async {
   await tester.binding.setSurfaceSize(const Size(390, 844));
-  FlutterSecureStorage.setMockInitialValues({});
+  FlutterSecureStorage.setMockInitialValues({'welcomed': 'yes'});
   final folder = Directory.systemTemp.createTempSync('simpanqr-test-');
   final bus = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   bus.setMockMethodCallHandler(
@@ -49,7 +48,7 @@ Future<void> launch(WidgetTester tester, List<CardData> cards) async {
     tester.binding.setSurfaceSize(null);
     folder.deleteSync(recursive: true);
   });
-  await tester.runAsync(() => Vault.save([], cards));
+  await tester.runAsync(() => Vault.save(cards));
   await tester.pumpWidget(const Wallet());
   await work(tester);
 }
@@ -107,11 +106,7 @@ void main() {
   });
 
   testWidgets('search, choose, filter, clear and delete', (tester) async {
-    await launch(tester, [
-      entry('Lunch'),
-      entry('Rent', category: 'Home'),
-      entry('Snacks'),
-    ]);
+    await launch(tester, [entry('Lunch'), entry('Rent'), entry('Snacks')]);
     await tester.tap(find.byTooltip('Search all cards'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'rent');
@@ -123,11 +118,13 @@ void main() {
 
     await tester.tap(find.byTooltip('Search all cards'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, 'Food'));
+    await tester.tap(find.byTooltip('Favorite').last);
+    await work(tester);
+    await tester.tap(find.widgetWithText(TextButton, 'Favorites'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Snacks'));
     await tester.pumpAndSettle();
-    expect(find.text('2 of 2 · Food'), findsOneWidget);
+    expect(find.text('1 of 1 · Favorites'), findsOneWidget);
     await tester.tap(find.byTooltip('Clear filter'));
     await tester.pumpAndSettle();
     expect(find.text('3 of 3'), findsOneWidget);

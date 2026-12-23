@@ -1,15 +1,5 @@
 import Flutter
 import UIKit
-import WidgetKit
-
-// Mirrors the type the Deck widget reads.
-private struct Face: Codable {
-  let png: Data
-  let logo: Data?
-  let bank: String
-  let start, end, ink: Int
-  let national: Bool
-}
 
 @main
 @objc class AppDelegate: FlutterAppDelegate {
@@ -40,30 +30,6 @@ private struct Face: Codable {
             if self.savedBrightness == nil { self.savedBrightness = UIScreen.main.brightness }
             UIScreen.main.brightness = 1
           } else { self.resetBrightness() }
-          reply(nil)
-        case "widgets":
-          guard let base = fm.containerURL(forSecurityApplicationGroupIdentifier: "group.my.simpan.simpanqr") else {
-            reply(FlutterError(code: "group", message: "Missing App Group", details: nil)); return
-          }
-          var folder = base.appendingPathComponent("Display", isDirectory: true)
-          try fm.createDirectory(at: folder, withIntermediateDirectories: true)
-          var attributes = URLResourceValues()
-          attributes.isExcludedFromBackup = true
-          try folder.setResourceValues(attributes)
-          var cards = [[Face]](repeating: [], count: 3)
-          for row in call.arguments as? [[String: Any]] ?? [] {
-            guard let png = row["png"] as? FlutterStandardTypedData else { continue }
-            let face = Face(png: png.data, logo: (row["logo"] as? FlutterStandardTypedData)?.data,
-              bank: row["bank"] as? String ?? "", start: row["start"] as? Int ?? 0,
-              end: row["end"] as? Int ?? 0, ink: row["ink"] as? Int ?? 0xffffff,
-              national: row["national"] as? Bool ?? false)
-            for i in row["lists"] as? [Int] ?? [] where cards.indices.contains(i) {
-              cards[i].append(face)
-            }
-          }
-          let data = try PropertyListEncoder().encode(cards)
-          try data.write(to: folder.appendingPathComponent("codes"), options: [.atomic,.completeFileProtection])
-          WidgetCenter.shared.reloadAllTimelines()
           reply(nil)
         default: reply(FlutterMethodNotImplemented)
         }

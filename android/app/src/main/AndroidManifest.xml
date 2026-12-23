@@ -10,13 +10,5 @@
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
         </activity>
         <meta-data android:name="flutterEmbedding" android:value="2"/>
-        <receiver android:name=".Wide" android:label="SimpanQR Wide" android:exported="false">
-            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/wide"/>
-        </receiver>
-        <receiver android:name=".Large" android:label="SimpanQR Large" android:exported="false">
-            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/large"/>
-        </receiver>
     </application>
 </manifest>

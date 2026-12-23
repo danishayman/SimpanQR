@@ -103,7 +103,7 @@ SystemUiOverlayStyle bars(bool darkGround) =>
 
 bool calm(BuildContext context) => MediaQuery.disableAnimationsOf(context);
 
-/// A row of choices in one rounded track. Used for sections and playlists.
+/// A row of choices in one rounded track. Used for sections and themes.
 class Track extends StatelessWidget {
   const Track(this.children, {super.key});
   final List<Widget> children;
@@ -126,23 +126,26 @@ class Pill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Semantics(
-      selected: selected,
-      child: TextButton(
-        onPressed: onTap,
-        style: TextButton.styleFrom(
-          backgroundColor: selected ? scheme.primary : Colors.transparent,
-          foregroundColor: selected ? scheme.onPrimary : scheme.onSurface,
-          minimumSize: const Size(48, 44),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          shape: const StadiumBorder(),
-          textStyle: TextStyle(
-            fontSize: 15,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+    // One node, so the state is read with the name.
+    return MergeSemantics(
+      child: Semantics(
+        selected: selected,
+        child: TextButton(
+          onPressed: onTap,
+          style: TextButton.styleFrom(
+            backgroundColor: selected ? scheme.primary : Colors.transparent,
+            foregroundColor: selected ? scheme.onPrimary : scheme.onSurface,
+            minimumSize: const Size(48, 44),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            shape: const StadiumBorder(),
+            textStyle: TextStyle(
+              fontSize: 15,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            ),
           ),
+          child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis),
         ),
-        child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis),
       ),
     );
   }

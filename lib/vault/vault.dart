@@ -7,7 +7,6 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../scanner/scan.dart';
 
 const bridge = MethodChannel('my.simpan/wallet');
-const lists = ['Daily', 'Work', 'Personal'];
 final _random = Random.secure();
 Uint8List randomBytes(int length) =>
     Uint8List.fromList(List.generate(length, (_) => _random.nextInt(256)));
@@ -22,11 +21,13 @@ enum Section {
 
 class CardData {
   final Section section;
-  final String id, label, category, bank, displayName;
+  final String id, label, bank, displayName;
+
+  /// No longer shown. Kept so existing cards and older backups stay intact.
+  final String category;
   final SymbolData code;
   final int color, created;
   final bool favorite;
-  final List<int> playlists;
   CardData(
     this.code,
     this.label,
@@ -38,22 +39,19 @@ class CardData {
     this.bank = '',
     this.displayName = '',
     this.section = Section.mine,
-    this.playlists = const [],
   }) : id = id ?? base64UrlEncode(randomBytes(12)),
        created = created ?? DateTime.now().millisecondsSinceEpoch;
   CardData update({
     String? name,
-    String? group,
     String? bank,
     String? displayName,
     int? shade,
     bool? star,
     Section? section,
-    List<int>? lists,
   }) => CardData(
     code,
     name ?? label,
-    group ?? category,
+    category,
     shade ?? color,
     id: id,
     created: created,
@@ -61,8 +59,6 @@ class CardData {
     bank: bank ?? this.bank,
     displayName: displayName ?? this.displayName,
     section: section ?? this.section,
-    playlists:
-        lists ?? (section != null && section != this.section ? [] : playlists),
   );
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -74,7 +70,6 @@ class CardData {
     'star': favorite,
     'section': section.name,
     'created': created,
-    'lists': playlists,
     'png': base64Encode(code.png),
     'words': code.words,
     'text': code.text,
@@ -91,7 +86,6 @@ class CardData {
       bank: m['bank'] ?? '',
       displayName: m['displayName'] ?? '',
       section: Section.values.byName(m['section'] ?? 'mine'),
-      playlists: restoring ? [] : List<int>.from(m['lists']),
     );
     if (card.label.trim().isEmpty ||
         card.label.length > 80 ||
@@ -100,8 +94,7 @@ class CardData {
         card.category.length > 48 ||
         card.color < 0 ||
         card.color >= 6 ||
-        !RegExp(r'^[a-zA-Z0-9_-]{16}$').hasMatch(card.id) ||
-        card.playlists.any((n) => n < 0 || n >= lists.length))
+        !RegExp(r'^[a-zA-Z0-9_-]{16}$').hasMatch(card.id))
       throw const FormatException();
     if (restoring) {
       final found = scan(card.code.png).single;
@@ -174,11 +167,7 @@ Future<SecretKey> derive(String password, List<int> salt) => Pbkdf2(
 ).deriveKeyFromPassword(password: password, nonce: salt);
 Future<Uint8List> backup((List<CardData>, String) args) async {
   final salt = randomBytes(16);
-  return seal(
-    args.$1.map((e) => e.update(lists: [])).toList(),
-    await derive(args.$2, salt),
-    salt: salt,
-  );
+  return seal(args.$1, await derive(args.$2, salt), salt: salt);
 }
 
 Future<List<CardData>> restore((Uint8List, String) args) async {
@@ -202,6 +191,18 @@ class Vault {
       (await storage.read(key: 'lock')) == 'yes';
   static Future<void> setLock(bool on) =>
       storage.write(key: 'lock', value: on ? 'yes' : 'no');
+
+  /// Null until the welcome page is answered. Empty when it was skipped.
+  static Future<String?> name() async =>
+      (await storage.read(key: 'welcomed')) == 'yes'
+          ? await storage.read(key: 'name') ?? ''
+          : null;
+  static Future<void> setName(String name) async {
+    // Writing null removes the entry.
+    await storage.write(key: 'name', value: name.isEmpty ? null : name);
+    await storage.write(key: 'welcomed', value: 'yes');
+  }
+
   static Future<File> file() async =>
       File('${(await bridge.invokeMethod<String>("directory"))!}/wallet.sq');
   static Future<SecretKey> key(File f) async {
@@ -220,14 +221,11 @@ class Vault {
     return openVault(await f.readAsBytes(), await key(f));
   }
 
-  static Future<void> publish(List<Map<String, Object?>> rows) =>
-      bridge.invokeMethod<void>('widgets', rows);
-  static Future<void> save(List<CardData> before, List<CardData> cards) async {
+  static Future<void> save(List<CardData> cards) async {
     final f = await file();
     final bytes = await seal(cards, await key(f));
     final pending = File('${f.path}.new');
     await pending.writeAsBytes(bytes, flush: true);
-    if (before.any((c) => c.playlists.isNotEmpty)) await publish([]);
     await pending.rename(f.path);
   }
 }

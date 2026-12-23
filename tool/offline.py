@@ -66,6 +66,7 @@ adb('push', 'OfflineQR.png', '/sdcard/Download/OfflineQR.png')
 shell('am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE',
       '-d', 'file:///sdcard/Download/OfflineQR.png')
 launch()
+press('Skip for now')
 assert find('Gallery')
 print('Cold launch passed in airplane mode', flush=True)
 press('Files')
@@ -103,6 +104,5 @@ press('My QR codes')
 assert find('OfflineTest')
 print('Section isolation confirmed', flush=True)
 providers = shell('dumpsys', 'appwidget')
-for provider in ['Wide', 'Large']:
-    assert APP + '.' + provider in providers or APP + '/.' + provider in providers
-print('Both widget providers registered', flush=True)
+assert APP not in providers
+print('No widget providers registered', flush=True)

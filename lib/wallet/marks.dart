@@ -51,3 +51,74 @@ class BankChip extends StatelessWidget {
     ),
   );
 }
+
+/// The most used providers, as small card faces to tap.
+class BankPicker extends StatelessWidget {
+  const BankPicker(this.current, this.select, {super.key});
+  final String current;
+
+  /// Receives a provider's name, or an empty string to clear the choice.
+  final ValueChanged<String> select;
+  @override
+  Widget build(BuildContext context) => GridView(
+    shrinkWrap: true,
+    physics: const NeverScrollableScrollPhysics(),
+    padding: EdgeInsets.zero,
+    gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+      maxCrossAxisExtent: 100,
+      mainAxisExtent: 56,
+      mainAxisSpacing: 6,
+      crossAxisSpacing: 6,
+    ),
+    children: [
+      for (final name in topBanks)
+        tile(context, banks.firstWhere((b) => b.name == name)),
+    ],
+  );
+
+  Widget tile(BuildContext context, BankStyle style) {
+    final chosen = style.name == current;
+    return Semantics(
+      button: true,
+      selected: chosen,
+      label: style.name,
+      excludeSemantics: true,
+      onTap: () => select(chosen ? '' : style.name),
+      child: Tooltip(
+        message: style.name,
+        child: Container(
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(15),
+            border: Border.all(
+              width: 2.5,
+              color:
+                  chosen
+                      ? Theme.of(context).colorScheme.primary
+                      : Colors.transparent,
+            ),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: CustomPaint(
+              painter: Backdrop(style),
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  onTap: () => select(chosen ? '' : style.name),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 11,
+                    ),
+                    child: BankMark(style),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

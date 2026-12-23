@@ -9,5 +9,5 @@ for os in android ios; do
 done
 flutter pub get
 if [[ "$(uname)" == Darwin ]]; then
-  ruby tool/widget.rb
+  ruby tool/ios.rb
 fi

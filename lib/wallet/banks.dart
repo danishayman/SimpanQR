@@ -21,7 +21,7 @@ class BankStyle {
   final String name;
   final Color start, end, ink;
 
-  /// Null for custom colors, which use a gradient instead of a stand.
+  /// Null for cards without a bank, which use a gradient instead of a stand.
   final String? logo;
   const BankStyle(
     this.name,
@@ -104,6 +104,60 @@ const banks = [
   BankStyle('GrabPay', Color(0xff00834b), Color(0xff004b39), 'grabpay'),
   BankStyle('Boost', Color(0xffd62545), Color(0xff8a0a30), 'boost'),
 ];
+
+/// Offered directly in the editor. The rest are one tap further, in the list.
+const topBanks = [
+  'Maybank',
+  'CIMB',
+  'Public Bank',
+  'RHB',
+  'Hong Leong Bank',
+  'Bank Islam',
+  "Touch 'n Go eWallet",
+  'GrabPay',
+];
+
+/// Other ways people write a provider. Its full name always matches.
+const _aliases = {
+  'Maybank': ['maybank2u', 'm2u'],
+  'Public Bank': ['publicbank', 'pbe', 'pbb'],
+  'Hong Leong Bank': ['hong leong', 'hlb'],
+  'Bank Islam': ['bankislam'],
+  'Bank Rakyat': ['bankrakyat'],
+  'BSN': ['bank simpanan nasional'],
+  'AmBank': ['am bank'],
+  'AFFIN': ['affinbank'],
+  'Alliance Bank': ['alliance'],
+  'Bank Muamalat': ['muamalat'],
+  'Agrobank': ['agro bank'],
+  'Standard Chartered': ['stanchart'],
+  'GXBank': ['gx bank', 'gx'],
+  'AEON Bank': ['aeon'],
+  "Touch 'n Go eWallet": ['touch n go', 'touch and go', 'touchngo', 'tng'],
+  'GrabPay': ['grab pay', 'grab'],
+};
+
+String _plain(String text) =>
+    ' ${text.toLowerCase().replaceAll(RegExp('[^a-z0-9]+'), ' ').trim()} ';
+
+/// The provider named in a label, as whole words. The first one mentioned
+/// wins, then the longest, so "Boost Bank" is not mistaken for "Boost".
+BankStyle? bankIn(String label) {
+  final text = _plain(label);
+  BankStyle? best;
+  var at = text.length, length = 0;
+  for (final bank in banks) {
+    for (final name in [bank.name, ...?_aliases[bank.name]]) {
+      final word = _plain(name);
+      final i = text.indexOf(word);
+      if (i < 0 || i > at || (i == at && word.length <= length)) continue;
+      best = bank;
+      at = i;
+      length = word.length;
+    }
+  }
+  return best;
+}
 
 BankStyle styleFor(CardData card) {
   final color = inks[card.color];
@@ -221,7 +275,7 @@ Future<String?> chooseBank(BuildContext context, String current) {
                                   return ListTile(
                                     leading: BankChip(b),
                                     title: Text(
-                                      b.name.isEmpty ? 'Custom color' : b.name,
+                                      b.name.isEmpty ? 'No bank' : b.name,
                                     ),
                                     selected: b.name == current,
                                     trailing:
@@ -242,7 +296,7 @@ Future<String?> chooseBank(BuildContext context, String current) {
   );
 }
 
-// Paint the export separately so private labels, categories and controls never
+// Paint the export separately so private labels and controls never
 // reach the share sheet. Keep the QR at its original integral pixel pitch.
 Future<Uint8List> shareImage(CardData card) async {
   final codec = await ui.instantiateImageCodec(card.code.png);

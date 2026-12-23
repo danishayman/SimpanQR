@@ -1,0 +1,13 @@
+require 'xcodeproj'
+Dir.chdir('ios')
+project = Xcodeproj::Project.open('Runner.xcodeproj')
+runner = project.targets.find { |target| target.name == 'Runner' }
+runner.build_configurations.each do |config|
+  config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '17.0'
+end
+project.save
+plist = Xcodeproj::Plist.read_from_path('Runner/Info.plist')
+plist['NSFaceIDUsageDescription'] = 'Unlock your local QR wallet.'
+plist['NSPhotoLibraryUsageDescription'] = 'Choose an image to scan on this device.'
+plist['CFBundleDisplayName'] = 'SimpanQR'
+Xcodeproj::Plist.write_to_path(plist,'Runner/Info.plist')

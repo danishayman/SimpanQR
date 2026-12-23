@@ -12,15 +12,14 @@ class CardsPage extends StatefulWidget {
     required this.cards,
     required this.sort,
     required this.stars,
-    required this.category,
     required this.onFilter,
     required this.onStar,
   });
   final Section section;
   final List<CardData> Function() cards;
-  final String sort, category;
+  final String sort;
   final bool stars;
-  final void Function(String sort, bool stars, String category) onFilter;
+  final void Function(String sort, bool stars) onFilter;
   final Future<void> Function(CardData) onStar;
   @override
   State<CardsPage> createState() => _CardsPageState();
@@ -32,17 +31,15 @@ List<CardData> arrange(
   String query = '',
   String sort = 'Custom',
   bool stars = false,
-  String category = 'All',
 }) {
   final items =
       cards
           .where(
             (c) =>
                 (!stars || c.favorite) &&
-                (category == 'All' || category == c.category) &&
-                '${c.label} ${c.category} ${c.bank} ${c.displayName}'
-                    .toLowerCase()
-                    .contains(query.trim().toLowerCase()),
+                '${c.label} ${c.bank} ${c.displayName}'.toLowerCase().contains(
+                  query.trim().toLowerCase(),
+                ),
           )
           .toList();
   if (sort == 'Name')
@@ -54,24 +51,18 @@ List<CardData> arrange(
 }
 
 class _CardsPageState extends State<CardsPage> {
-  late var sort = widget.sort, category = widget.category, stars = widget.stars;
+  late var sort = widget.sort, stars = widget.stars;
   String query = '';
 
   void change(VoidCallback edit) {
     setState(edit);
-    widget.onFilter(sort, stars, category);
+    widget.onFilter(sort, stars);
   }
 
   @override
   Widget build(BuildContext context) {
     final all = widget.cards();
-    final items = arrange(
-      all,
-      query: query,
-      sort: sort,
-      stars: stars,
-      category: category,
-    );
+    final items = arrange(all, query: query, sort: sort, stars: stars);
     final scheme = Theme.of(context).colorScheme;
     final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
     final step = 78 * scale.clamp(1.0, 2.5);
@@ -125,28 +116,12 @@ class _CardsPageState extends State<CardsPage> {
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   child: Row(
                     children: [
-                      Pill(
-                        'All',
-                        !stars && category == 'All',
-                        () => change(() {
-                          stars = false;
-                          category = 'All';
-                        }),
-                      ),
+                      Pill('All', !stars, () => change(() => stars = false)),
                       Pill(
                         'Favorites',
                         stars,
                         () => change(() => stars = !stars),
                       ),
-                      for (final s in {...all.map((c) => c.category)})
-                        if (s != 'All')
-                          Pill(
-                            s,
-                            s == category,
-                            () => change(
-                              () => category = s == category ? 'All' : s,
-                            ),
-                          ),
                     ],
                   ),
                 ),
@@ -224,15 +199,16 @@ class _CardsPageState extends State<CardsPage> {
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
-                                Text(
-                                  c.category,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: style.ink,
-                                    fontSize: 14,
+                                if (c.displayName.isNotEmpty)
+                                  Text(
+                                    c.displayName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: style.ink,
+                                      fontSize: 14,
+                                    ),
                                   ),
-                                ),
                               ],
                             ),
                           ),

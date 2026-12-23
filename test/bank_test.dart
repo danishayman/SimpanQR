@@ -27,6 +27,22 @@ void main() {
     expect(entry.bank, isEmpty);
     expect(banks.map((b) => b.name).toSet(), hasLength(banks.length));
   });
+  test('a label naming a provider finds its style', () {
+    for (final bank in banks) expect(bankIn(bank.name), bank);
+    const labels = {
+      'maybank savings': 'Maybank',
+      'My TNG': "Touch 'n Go eWallet",
+      'Touch n Go': "Touch 'n Go eWallet",
+      'Boost': 'Boost',
+      'Boost Bank': 'Boost Bank',
+      'CIMB to Maybank': 'CIMB',
+      'Hong Leong': 'Hong Leong Bank',
+    };
+    labels.forEach((label, name) => expect(bankIn(label)?.name, name));
+    for (final other in ['', 'Lunch', 'Mae', 'Grabowski', 'Boosted'])
+      expect(bankIn(other), isNull, reason: other);
+    expect(topBanks.every((n) => banks.any((b) => b.name == n)), isTrue);
+  });
   test('every provider has a logo that fits its card', () async {
     for (final bank in banks) {
       final data = await rootBundle.load(bank.asset);
@@ -58,7 +74,10 @@ void main() {
       );
       await tester.tap(find.text('Edit'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextFormField).at(1), 'Sample Name');
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Display name'),
+        'Sample Name',
+      );
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Bank or e-wallet'));
       await tester.tap(find.text('Bank or e-wallet'));

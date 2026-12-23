@@ -15,7 +15,7 @@ import 'wallet/design.dart';
 import 'wallet/marks.dart';
 import 'wallet/stack.dart';
 import 'wallet/theme.dart';
-import 'wallet/widgets.dart';
+import 'wallet/welcome.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -37,7 +37,10 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
   final messenger = GlobalKey<ScaffoldMessengerState>();
   final auth = LocalAuthentication();
   List<CardData> cards = [];
-  String sort = 'Custom', category = 'All';
+  String sort = 'Custom';
+
+  /// The user's display name. Null until the welcome page is answered.
+  String? owner;
   bool stars = false,
       locked = true,
       protected = true,
@@ -56,7 +59,6 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
       section = next;
       active = focus;
       stars = false;
-      category = 'All';
       sort = 'Custom';
     });
   }
@@ -147,11 +149,7 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
       if (protected && (initial || !await authenticate())) return;
       if (!ready) {
         cards = await Vault.load();
-        try {
-          await Vault.publish(await widgetCards(cards));
-        } catch (_) {
-          notify('Widgets unavailable. Check App Group configuration.');
-        }
+        owner = await Vault.name();
         ready = true;
       }
       if (protected && !await inFront()) return;
@@ -180,16 +178,8 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
   }
 
   Future<void> save(List<CardData> next) async {
-    await Vault.save(cards, next);
-    setState(() {
-      cards = next;
-      if (!inSection.any((c) => c.category == category)) category = 'All';
-    });
-    try {
-      await Vault.publish(await widgetCards(cards));
-    } catch (_) {
-      notify('Wallet saved. Reopen to refresh widgets.');
-    }
+    await Vault.save(next);
+    setState(() => cards = next);
     HapticFeedback.selectionClick();
   }
 
@@ -265,6 +255,7 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
                     content: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        SourcePhoto(bytes!, height: 200),
                         for (var i = 0; i < found.length; i++)
                           CheckboxListTile(
                             value: chosen.contains(i),
@@ -313,14 +304,10 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
               .firstOrNull;
       final entry = await editor(
         page,
-        CardData(
-          code,
-          '',
-          section == Section.others ? 'People' : 'Other',
-          cards.length % inks.length,
-          section: section,
-        ),
+        CardData(code, '', '', cards.length % inks.length, section: section),
         fresh: true,
+        photo: bytes,
+        owner: owner ?? '',
         duplicate:
             duplicate == null
                 ? null
@@ -422,7 +409,7 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
       await gate?.future;
       if (await confirm(
         'Replace wallet?',
-        'Replace ${cards.length} entries with ${incoming.length} restored entries? All widget permissions will be cleared.',
+        'Replace ${cards.length} entries with ${incoming.length} restored entries?',
         'Replace',
       ))
         await save(incoming);
@@ -433,8 +420,7 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
     }
   }
 
-  List<CardData> get visible =>
-      arrange(inSection, sort: sort, stars: stars, category: category);
+  List<CardData> get visible => arrange(inSection, sort: sort, stars: stars);
 
   Future<void> reorder() async {
     final order = inSection;
@@ -466,9 +452,7 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
                             key: ValueKey(c.id),
                             leading: BankChip(styleFor(c)),
                             title: Text(c.label),
-                            subtitle: Text(
-                              c.bank.isEmpty ? c.category : c.bank,
-                            ),
+                            subtitle: c.bank.isEmpty ? null : Text(c.bank),
                             trailing: ReorderableDragStartListener(
                               index: order.indexOf(c),
                               child: const Icon(Icons.drag_handle),
@@ -503,6 +487,8 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
         await transfer(false);
       case 'Restore':
         await transfer(true);
+      case 'Display name':
+        await changeName();
       case 'Reorder':
         await reorder();
       case 'Gallery':
@@ -510,6 +496,44 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
       case 'Files':
         await addImage(false);
     }
+  }
+
+  Future<void> setName(String name) async {
+    await Vault.setName(name);
+    setState(() => owner = name);
+  }
+
+  Future<void> changeName() async {
+    var name = owner ?? '';
+    final ok = await showDialog<bool>(
+      context: page,
+      builder:
+          (ctx) => AlertDialog(
+            scrollable: true,
+            title: const Text('Display name'),
+            content: TextFormField(
+              initialValue: name,
+              maxLength: 80,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(
+                helperText:
+                    'Fills in new cards under My QR codes. Existing cards stay the same.',
+              ),
+              onChanged: (s) => name = s,
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Save'),
+              ),
+            ],
+          ),
+    );
+    if (ok == true) await setName(name.trim());
   }
 
   Future<void> star(CardData c) => task(
@@ -555,12 +579,10 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
               cards: () => inSection,
               sort: sort,
               stars: stars,
-              category: category,
               onFilter:
-                  (order, favorites, group) => setState(() {
+                  (order, favorites) => setState(() {
                     sort = order;
                     stars = favorites;
-                    category = group;
                   }),
               onStar: star,
             ),
@@ -651,6 +673,12 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
               ]),
         ),
       ),
+      row(
+        ctx,
+        Icons.badge_outlined,
+        'Display name',
+        note: owner == null || owner!.isEmpty ? 'Not set' : owner,
+      ),
       if (protected) row(ctx, Icons.lock_outline, 'Lock now'),
       row(
         ctx,
@@ -674,27 +702,31 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
             child: Row(
               children: [
                 for (final option in Section.values)
-                  Semantics(
-                    selected: option == section,
-                    child: TextButton(
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        foregroundColor: Theme.of(context).colorScheme.onSurface
-                            .withValues(alpha: option == section ? 1 : .72),
-                        textStyle: TextStyle(
-                          fontSize: 22,
-                          letterSpacing: -.4,
-                          fontWeight:
-                              option == section
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
+                  MergeSemantics(
+                    child: Semantics(
+                      selected: option == section,
+                      child: TextButton(
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          foregroundColor: Theme.of(context)
+                              .colorScheme
+                              .onSurface
+                              .withValues(alpha: option == section ? 1 : .72),
+                          textStyle: TextStyle(
+                            fontSize: 22,
+                            letterSpacing: -.4,
+                            fontWeight:
+                                option == section
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                          ),
                         ),
+                        onPressed:
+                            option == section
+                                ? () {}
+                                : () => switchSection(option),
+                        child: Text(option.title),
                       ),
-                      onPressed:
-                          option == section
-                              ? () {}
-                              : () => switchSection(option),
-                      child: Text(option.title),
                     ),
                   ),
               ],
@@ -778,10 +810,7 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
     );
   }
 
-  void clearFilters() => setState(() {
-    stars = false;
-    category = 'All';
-  });
+  void clearFilters() => setState(() => stars = false);
 
   Widget actions(BuildContext context, CardData current) {
     final style = IconButton.styleFrom(
@@ -821,7 +850,6 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
   }
 
   Widget counter(List<CardData> items, int at) {
-    final filters = [if (stars) 'Favorites', if (category != 'All') category];
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
       child: Row(
@@ -839,10 +867,7 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
             child: Semantics(
               liveRegion: true,
               child: Text(
-                [
-                  '${at + 1} of ${items.length}',
-                  if (filters.isNotEmpty) filters.join(', '),
-                ].join(' · '),
+                '${at + 1} of ${items.length}${stars ? ' · Favorites' : ''}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
@@ -852,7 +877,7 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
               ),
             ),
           ),
-          if (filters.isNotEmpty)
+          if (stars)
             IconButton(
               tooltip: 'Clear filter',
               onPressed: clearFilters,
@@ -1005,7 +1030,13 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
           ],
         ),
     home: Builder(
-      builder: (context) => ready ? home(context) : const Scaffold(),
+      builder:
+          (context) =>
+              !ready
+                  ? const Scaffold()
+                  : owner == null
+                  ? Welcome((name) => task(() => setName(name)))
+                  : home(context),
     ),
   );
 }

@@ -155,14 +155,7 @@ class WalletCard extends StatelessWidget {
                         child:
                             stand
                                 ? BankMark(style, height: 36)
-                                : line(
-                                  card.category,
-                                  TextStyle(
-                                    color: style.ink,
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 18,
-                                  ),
-                                ),
+                                : const SizedBox(),
                       ),
                       IconButton(
                         tooltip: card.favorite ? 'Unfavorite' : 'Favorite',
@@ -211,14 +204,6 @@ class WalletCard extends StatelessWidget {
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
-                            line(
-                              card.category,
-                              TextStyle(
-                                color: style.footInk,
-                                fontSize: 14,
-                                height: 1.2,
-                              ),
-                            ),
                           ],
                         ),
                       ),
@@ -240,13 +225,13 @@ class WalletCard extends StatelessWidget {
                             letterSpacing: -.7,
                           ),
                         ),
-                        const SizedBox(height: 4),
-                        line(
-                          named
-                              ? '${card.label} · ${card.category}'
-                              : card.category,
-                          TextStyle(color: style.ink, fontSize: 16),
-                        ),
+                        if (named) ...[
+                          const SizedBox(height: 4),
+                          line(
+                            card.label,
+                            TextStyle(color: style.ink, fontSize: 16),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -270,17 +255,78 @@ class SectionPicker extends StatelessWidget {
   ]);
 }
 
+/// The picture a new QR came from. Held in memory while adding, never saved.
+class SourcePhoto extends StatelessWidget {
+  const SourcePhoto(this.bytes, {super.key, this.height = 280});
+  final Uint8List bytes;
+  final double height;
+
+  void enlarge(BuildContext context) => Navigator.push<void>(
+    context,
+    MaterialPageRoute(
+      fullscreenDialog: true,
+      builder:
+          (_) => Scaffold(
+            appBar: AppBar(title: const Text('Original image')),
+            body: SafeArea(
+              child: InteractiveViewer(
+                maxScale: 6,
+                child: SizedBox.expand(
+                  child: Image.memory(
+                    bytes,
+                    fit: BoxFit.contain,
+                    semanticLabel: 'Original image',
+                  ),
+                ),
+              ),
+            ),
+          ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    child: Tooltip(
+      message: 'Enlarge original image',
+      child: GestureDetector(
+        onTap: () => enlarge(context),
+        child: SizedBox(
+          height: height,
+          child: Image.memory(
+            bytes,
+            fit: BoxFit.contain,
+            cacheHeight:
+                (height * MediaQuery.devicePixelRatioOf(context)).round(),
+            semanticLabel: 'Original image',
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 Future<CardData?> editor(
   BuildContext context,
   CardData card, {
   String? duplicate,
   bool fresh = false,
+  Uint8List? photo,
+  String owner = '',
   Future<bool> Function()? onDelete,
 }) => Navigator.push<CardData>(
   context,
   MaterialPageRoute(
     fullscreenDialog: true,
-    builder: (_) => EditorPage(card, duplicate, fresh, onDelete),
+    builder:
+        (_) => EditorPage(
+          card,
+          duplicate,
+          fresh,
+          onDelete,
+          photo: photo,
+          owner: owner,
+        ),
   ),
 );
 
@@ -291,10 +337,16 @@ class EditorPage extends StatefulWidget {
     this.fresh,
     this.onDelete, {
     super.key,
+    this.photo,
+    this.owner = '',
   });
   final CardData card;
   final String? duplicate;
   final bool fresh;
+  final Uint8List? photo;
+
+  /// The user's own name, filled in on new cards under My QR codes.
+  final String owner;
 
   /// Asks for confirmation. The caller removes the card once this closes.
   final Future<bool> Function()? onDelete;
@@ -304,30 +356,67 @@ class EditorPage extends StatefulWidget {
 
 class _EditorPageState extends State<EditorPage> {
   late final card = widget.card;
-  late var label = card.label,
-      category = card.category,
-      bank = card.bank,
-      displayName = card.displayName;
-  late var color = card.color;
-  late var section = card.section;
-  late final selected = card.playlists.toSet();
+  late var label = card.label, bank = card.bank, section = card.section;
+  late final displayName = TextEditingController(
+    text:
+        widget.fresh && section == Section.mine
+            ? widget.owner
+            : card.displayName,
+  );
+
+  /// What a new card's name was in the section that is not selected now.
+  String otherName = '';
+
+  /// A bank chosen by hand is never replaced by one named in the label.
+  bool picked = false;
+
+  @override
+  void initState() {
+    super.initState();
+    picked = bank.isNotEmpty;
+    if (widget.fresh && section == Section.others) otherName = widget.owner;
+  }
+
+  @override
+  void dispose() {
+    displayName.dispose();
+    super.dispose();
+  }
+
+  void move(Section next) {
+    if (next == section) return;
+    setState(() {
+      section = next;
+      if (!widget.fresh) return;
+      final name = displayName.text;
+      displayName.text = otherName;
+      otherName = name;
+    });
+  }
+
+  void rename(String text) => setState(() {
+    label = text;
+    if (!picked) bank = bankIn(text)?.name ?? '';
+  });
+
+  void pickBank(String name) => setState(() {
+    bank = name;
+    picked = true;
+  });
 
   void save() => Navigator.pop(
     context,
     card.update(
       name: label.trim(),
       bank: bank,
-      displayName: displayName.trim(),
+      displayName: displayName.text.trim(),
       section: section,
-      group: category.trim().isEmpty ? 'Other' : category.trim(),
-      shade: color,
-      lists: selected.toList(),
     ),
   );
 
   Widget preview() {
-    final style = styleFor(card.update(bank: bank, shade: color));
-    final name = displayName.trim();
+    final style = styleFor(card.update(bank: bank));
+    final name = displayName.text.trim();
     TextStyle type(double size, FontWeight weight) =>
         TextStyle(color: style.ink, fontSize: size, fontWeight: weight);
     Widget line(String text, TextStyle style) =>
@@ -368,7 +457,8 @@ class _EditorPageState extends State<EditorPage> {
                         name.isEmpty ? label.trim() : name,
                         type(22, FontWeight.w700),
                       ),
-                    line(category, type(14, FontWeight.w400)),
+                    if (name.isNotEmpty && label.trim().isNotEmpty)
+                      line(label.trim(), type(14, FontWeight.w400)),
                   ],
                 ),
               ),
@@ -385,7 +475,7 @@ class _EditorPageState extends State<EditorPage> {
     final quiet = TextStyle(color: scheme.onSurfaceVariant, fontSize: 14);
     const heading = TextStyle(fontSize: 15, fontWeight: FontWeight.w700);
     const gap = SizedBox(height: 20), small = SizedBox(height: 8);
-    final chosen = styleFor(card.update(bank: bank, shade: color));
+    final chosen = styleFor(card.update(bank: bank));
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.fresh ? 'Add card' : 'Edit card'),
@@ -408,6 +498,10 @@ class _EditorPageState extends State<EditorPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  const Text('Keep in', style: heading),
+                  small,
+                  SectionPicker(section, move),
+                  gap,
                   if (widget.duplicate != null)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 14),
@@ -416,6 +510,17 @@ class _EditorPageState extends State<EditorPage> {
                         style: const TextStyle(fontSize: 16),
                       ),
                     ),
+                  if (widget.photo != null) ...[
+                    const Text('Original image', style: heading),
+                    small,
+                    SourcePhoto(widget.photo!),
+                    small,
+                    Text(
+                      'Shown only while adding. The image is not saved.',
+                      style: quiet,
+                    ),
+                    gap,
+                  ],
                   preview(),
                   gap,
                   TextFormField(
@@ -426,13 +531,15 @@ class _EditorPageState extends State<EditorPage> {
                       helperText:
                           'Private. Left out of fullscreen and shared PNGs.',
                       hintText:
-                          section == Section.others ? 'Name or nickname' : null,
+                          section == Section.others
+                              ? 'Name or nickname'
+                              : 'For example, Maybank',
                     ),
-                    onChanged: (s) => setState(() => label = s),
+                    onChanged: rename,
                   ),
                   const SizedBox(height: 16),
                   TextFormField(
-                    initialValue: displayName,
+                    controller: displayName,
                     maxLength: 80,
                     decoration: const InputDecoration(
                       labelText: 'Display name',
@@ -440,104 +547,23 @@ class _EditorPageState extends State<EditorPage> {
                       helperText:
                           'Visible in fullscreen and shared PNGs. Does not change the recipient.',
                     ),
-                    onChanged: (s) => setState(() => displayName = s),
+                    onChanged: (_) => setState(() {}),
                   ),
                   const SizedBox(height: 16),
-                  TextFormField(
-                    initialValue: category,
-                    maxLength: 24,
-                    decoration: const InputDecoration(labelText: 'Category'),
-                    onChanged: (s) => setState(() => category = s),
-                  ),
-                  small,
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     title: const Text('Bank or e-wallet', style: heading),
-                    subtitle: Text(bank.isEmpty ? 'Custom color' : bank),
+                    subtitle: Text(bank.isEmpty ? 'See all' : bank),
                     leading: BankChip(chosen),
                     trailing: const Icon(Icons.expand_more),
                     onTap: () async {
                       FocusScope.of(context).unfocus();
                       final value = await chooseBank(context, bank);
-                      if (value != null && mounted)
-                        setState(() => bank = value);
+                      if (value != null && mounted) pickBank(value);
                     },
                   ),
-                  if (bank.isEmpty)
-                    Wrap(
-                      children: [
-                        for (var i = 0; i < inks.length; i++)
-                          IconButton(
-                            tooltip:
-                                const [
-                                  'Jade',
-                                  'Blue',
-                                  'Berry',
-                                  'Violet',
-                                  'Copper',
-                                  'Slate',
-                                ][i],
-                            isSelected: i == color,
-                            onPressed: () => setState(() => color = i),
-                            icon: Container(
-                              width: 36,
-                              height: 36,
-                              decoration: BoxDecoration(
-                                color: inks[i],
-                                shape: BoxShape.circle,
-                                border: Border.all(color: scheme.outline),
-                              ),
-                              child:
-                                  i == color
-                                      ? const Icon(
-                                        Icons.check,
-                                        color: Colors.white,
-                                        size: 20,
-                                      )
-                                      : null,
-                            ),
-                          ),
-                      ],
-                    ),
-                  gap,
-                  const Text('Keep in', style: heading),
                   small,
-                  SectionPicker(
-                    section,
-                    (value) => setState(() {
-                      if (section != value) selected.clear();
-                      section = value;
-                    }),
-                  ),
-                  if (card.playlists.isNotEmpty && section != card.section)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text(
-                        'Moving this code clears widget access. Select playlists below to allow it again.',
-                        style: quiet,
-                      ),
-                    ),
-                  gap,
-                  const Text('Home screen widgets', style: heading),
-                  small,
-                  Track([
-                    for (var i = 0; i < lists.length; i++)
-                      Pill(
-                        lists[i],
-                        selected.contains(i),
-                        () => setState(
-                          () =>
-                              selected.contains(i)
-                                  ? selected.remove(i)
-                                  : selected.add(i),
-                        ),
-                      ),
-                  ]),
-                  small,
-                  Text(
-                    'Selected playlists expose this QR outside the lock. Anyone who sees the widget can scan it.',
-                    style: quiet,
-                  ),
+                  BankPicker(bank, pickBank),
                   gap,
                   const Divider(),
                   ExpansionTile(
