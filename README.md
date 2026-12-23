@@ -6,9 +6,9 @@ A Flutter wallet for standard QR codes. No account, server, analytics, ads or pa
 
 ## Bank designs and names
 
-When adding or editing a card, choose **Bank or e-wallet** and search for your provider, or choose **Custom color**. Each of the 24 presets is styled like a counter stand, with its own colors, lettering and symbol around a pink QR frame. The symbols are drawn for SimpanQR. They are not official logos, do not indicate bank endorsement and do not verify who owns a QR code. The **DuitNow QR** and **Malaysia National QR** wording appears only when the saved code contains DuitNow's merchant identifier.
+When adding or editing a card, choose **Bank or e-wallet** and search for your provider, or choose **Custom color**. Each of the 24 presets is styled like a counter stand, with the provider's colors and logo around a pink QR frame. Logos are trademarks of their owners and appear only to identify the provider. SimpanQR is not affiliated with or endorsed by any of them, and a logo does not verify who owns a QR code. Some logos are shown in white, or without a tagline, so they stay readable on the card color. The **DuitNow QR** and **Malaysia National QR** wording appears only when the saved code contains DuitNow's merchant identifier.
 
-Use **Label** for a private nickname. **Display name** is optional and visible under the QR in the wallet, fullscreen view and exported PNG. Leave it blank to omit your name. On home-screen widgets only the opted-in QR image appears. The bank and display name never change the encoded recipient. Always verify the recipient in your banking app before confirming a payment.
+Use **Label** for a private nickname. **Display name** is optional and visible under the QR in the wallet, fullscreen view and exported PNG. Leave it blank to omit your name. Home-screen widgets show the opted-in QR with its card color and bank logo, never the label or display name. The bank and display name never change the encoded recipient. Always verify the recipient in your banking app before confirming a payment.
 
 ## Using the wallet
 
@@ -23,9 +23,9 @@ Use **Label** for a private nickname. **Display name** is optional and visible u
 
 ### Widgets and privacy
 
-Opening **Edit** and checking a playlist explicitly permits that QR to appear outside the app lock. Leave sensitive payment, ticket and credential codes unchecked. Only opted-in images and playlist membership go to widget storage. Uncheck all playlists to revoke. Changes request a platform refresh. OS snapshots and previously shared copies cannot be remotely erased.
+Opening **Edit** and checking a playlist explicitly permits that QR to appear outside the app lock. Leave sensitive payment, ticket and credential codes unchecked. Only opted-in images, their card colors, bank name and logo, and playlist membership go to widget storage. Uncheck all playlists to revoke. Changes request a platform refresh. OS snapshots and previously shared copies cannot be remotely erased.
 
-- Android: add **SimpanQR Wide** or **Large** from the home-screen widget picker. Tap the playlist name to cycle Daily, Work and Personal. Arrows change codes. Each widget ID has its own position.
+- Android: add **SimpanQR Wide** or **Large** from the home-screen widget picker. Each widget shows the current card as a stand with the next cards behind it. Tap the playlist name to cycle Daily, Work and Personal. Arrows change codes. Each widget ID has its own position.
 - iOS 17+: add medium or large SimpanQR widgets. Long-press → Edit Widget to choose a playlist and position number. Set distinct numbers for independent widgets of the same size and playlist. Use the arrows or stack same-size widgets with iOS Smart Stack gestures. Identical configurations share a cursor.
 
 ## Development

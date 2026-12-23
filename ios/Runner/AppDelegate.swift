@@ -2,6 +2,15 @@ import Flutter
 import UIKit
 import WidgetKit
 
+// Mirrors the type the Deck widget reads.
+private struct Face: Codable {
+  let png: Data
+  let logo: Data?
+  let bank: String
+  let start, end, ink: Int
+  let national: Bool
+}
+
 @main
 @objc class AppDelegate: FlutterAppDelegate {
   private var savedBrightness: CGFloat?
@@ -41,14 +50,18 @@ import WidgetKit
           var attributes = URLResourceValues()
           attributes.isExcludedFromBackup = true
           try folder.setResourceValues(attributes)
-          var images = [[Data]](repeating: [], count: 3)
+          var cards = [[Face]](repeating: [], count: 3)
           for row in call.arguments as? [[String: Any]] ?? [] {
             guard let png = row["png"] as? FlutterStandardTypedData else { continue }
-            for i in row["lists"] as? [Int] ?? [] where images.indices.contains(i) {
-              images[i].append(png.data)
+            let face = Face(png: png.data, logo: (row["logo"] as? FlutterStandardTypedData)?.data,
+              bank: row["bank"] as? String ?? "", start: row["start"] as? Int ?? 0,
+              end: row["end"] as? Int ?? 0, ink: row["ink"] as? Int ?? 0xffffff,
+              national: row["national"] as? Bool ?? false)
+            for i in row["lists"] as? [Int] ?? [] where cards.indices.contains(i) {
+              cards[i].append(face)
             }
           }
-          let data = try PropertyListEncoder().encode(images)
+          let data = try PropertyListEncoder().encode(cards)
           try data.write(to: folder.appendingPathComponent("codes"), options: [.atomic,.completeFileProtection])
           WidgetCenter.shared.reloadAllTimelines()
           reply(nil)
@@ -66,7 +79,7 @@ import WidgetKit
   }
   override func applicationWillResignActive(_ application: UIApplication) {
     resetBrightness()
-    cover.backgroundColor = UIColor(red: 0.03, green: 0.17, blue: 0.19, alpha: 1)
+    cover.backgroundColor = UIColor.systemBackground
     cover.frame = window?.bounds ?? .zero
     cover.autoresizingMask = [.flexibleWidth, .flexibleHeight]
     window?.addSubview(cover)

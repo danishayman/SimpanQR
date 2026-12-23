@@ -236,8 +236,13 @@ class _CardsPageState extends State<CardsPage> {
                               ],
                             ),
                           ),
-                          if (style.mark != null)
-                            BankMark(style, width: 104, height: 22),
+                          if (style.logo != null)
+                            BankMark(
+                              style,
+                              width: 104,
+                              height: 28,
+                              alignment: Alignment.centerRight,
+                            ),
                           IconButton(
                             tooltip: c.favorite ? 'Unfavorite' : 'Favorite',
                             color: style.ink,

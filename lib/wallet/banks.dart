@@ -1,6 +1,6 @@
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../vault/vault.dart';
 import 'marks.dart';
 
@@ -16,20 +16,21 @@ const pink = Color(0xffd60062);
 // The stored modules are black and white. Lighten leaves white pixels white.
 const tint = ColorFilter.mode(pink, BlendMode.lighten);
 
-/// A stand for one provider: its field color, foot, lettering and symbol.
+/// A stand for one provider: its field color, foot and logo.
 class BankStyle {
   final String name;
   final Color start, end, ink;
 
   /// Null for custom colors, which use a gradient instead of a stand.
-  final Mark? mark;
+  final String? logo;
   const BankStyle(
     this.name,
     this.start,
     this.end, [
-    this.mark,
+    this.logo,
     this.ink = Colors.white,
   ]);
+  String get asset => 'assets/banks/$logo.png';
   Color get footInk =>
       end.computeLuminance() > .25 ? const Color(0xff17171c) : Colors.white;
 }
@@ -39,313 +40,69 @@ const banks = [
     'Maybank',
     Color(0xffffc800),
     Color(0xff000000),
-    Mark(
-      'Maybank',
-      Shape.disc,
-      ink: Color(0xff000000),
-      accent: Color(0xff000000),
-      weight: FontWeight.w900,
-    ),
+    'maybank',
     Color(0xff201703),
   ),
-  BankStyle(
-    'CIMB',
-    Color(0xffb5121b),
-    Color(0xff6d0710),
-    Mark(
-      'CIMB',
-      Shape.arrow,
-      ink: Color(0xffffffff),
-      accent: Color(0xffffffff),
-      weight: FontWeight.w900,
-      after: true,
-      spacing: 0,
-    ),
-  ),
+  BankStyle('CIMB', Color(0xffb5121b), Color(0xff6d0710), 'cimb'),
   BankStyle(
     'RHB',
     Color(0xff5bc5ec),
     Color(0xff0a5ea8),
-    Mark(
-      'RHB',
-      Shape.diamond,
-      ink: Color(0xff0a5ea8),
-      accent: Color(0xffee2e34),
-      weight: FontWeight.w900,
-      italic: true,
-      after: true,
-    ),
+    'rhb',
     Color(0xff092d50),
   ),
-  BankStyle(
-    'Public Bank',
-    Color(0xffc8102e),
-    Color(0xff7c0a1c),
-    Mark(
-      'PUBLIC BANK',
-      Shape.hexagon,
-      ink: Color(0xffffffff),
-      accent: Color(0xffffffff),
-      weight: FontWeight.w700,
-      spacing: 1,
-    ),
-  ),
+  BankStyle('Public Bank', Color(0xffc8102e), Color(0xff7c0a1c), 'public_bank'),
   BankStyle(
     'Hong Leong Bank',
     Color(0xff0b3c8c),
     Color(0xffd0202e),
-    Mark(
-      'HongLeong Bank',
-      Shape.ring,
-      ink: Color(0xffffffff),
-      accent: Color(0xffff6b6b),
-      weight: FontWeight.w700,
-    ),
+    'hong_leong_bank',
   ),
-  BankStyle(
-    'Bank Islam',
-    Color(0xffa31342),
-    Color(0xff510f31),
-    Mark(
-      'BANK ISLAM',
-      Shape.crescent,
-      ink: Color(0xffffffff),
-      accent: Color(0xffffc9d6),
-      weight: FontWeight.w700,
-      spacing: 1,
-    ),
-  ),
-  BankStyle(
-    'Bank Rakyat',
-    Color(0xff005baa),
-    Color(0xfff58220),
-    Mark(
-      'BANK RAKYAT',
-      Shape.burst,
-      ink: Color(0xffffffff),
-      accent: Color(0xffff9a3d),
-      weight: FontWeight.w800,
-      spacing: 0,
-    ),
-  ),
-  BankStyle(
-    'BSN',
-    Color(0xff087680),
-    Color(0xff033e51),
-    Mark(
-      'BSN',
-      Shape.wave,
-      ink: Color(0xffffffff),
-      accent: Color(0xff7fe3e0),
-      weight: FontWeight.w900,
-      italic: true,
-      spacing: 2,
-    ),
-  ),
-  BankStyle(
-    'AmBank',
-    Color(0xffd6202a),
-    Color(0xffffd200),
-    Mark(
-      'AmBank',
-      Shape.arch,
-      ink: Color(0xffffffff),
-      accent: Color(0xffffd200),
-      weight: FontWeight.w800,
-      after: true,
-    ),
-  ),
-  BankStyle(
-    'AFFIN',
-    Color(0xff095aa7),
-    Color(0xff001940),
-    Mark(
-      'AFFIN',
-      Shape.peak,
-      ink: Color(0xffffffff),
-      accent: Color(0xff6fc3ff),
-      weight: FontWeight.w800,
-      spacing: 5,
-    ),
-  ),
+  BankStyle('Bank Islam', Color(0xffa31342), Color(0xff510f31), 'bank_islam'),
+  BankStyle('Bank Rakyat', Color(0xff0071bd), Color(0xfff58220), 'bank_rakyat'),
+  BankStyle('BSN', Color(0xff009cbc), Color(0xff033e51), 'bsn'),
+  BankStyle('AmBank', Color(0xffd6202a), Color(0xffffd200), 'ambank'),
+  BankStyle('AFFIN', Color(0xff095aa7), Color(0xff001940), 'affin'),
   BankStyle(
     'Alliance Bank',
     Color(0xff003483),
     Color(0xff001d4d),
-    Mark(
-      'ALLIANCE BANK',
-      Shape.chevron,
-      ink: Color(0xffffffff),
-      accent: Color(0xff62b5ff),
-      weight: FontWeight.w700,
-      spacing: 1,
-    ),
+    'alliance_bank',
   ),
   BankStyle(
     'Bank Muamalat',
-    Color(0xff212747),
-    Color(0xffe07a1f),
-    Mark(
-      'Bank Muamalat',
-      Shape.knot,
-      ink: Color(0xffffffff),
-      accent: Color(0xfff59a45),
-      weight: FontWeight.w600,
-    ),
+    Color(0xffe8590c),
+    Color(0xff003a72),
+    'bank_muamalat',
   ),
-  BankStyle(
-    'Agrobank',
-    Color(0xffb31b2e),
-    Color(0xff570918),
-    Mark(
-      'agrobank',
-      Shape.leaf,
-      ink: Color(0xffffffff),
-      accent: Color(0xff9fd36a),
-      weight: FontWeight.w800,
-    ),
-  ),
-  BankStyle(
-    'UOB',
-    Color(0xff00295a),
-    Color(0xffd8232a),
-    Mark(
-      'UOB',
-      Shape.bars,
-      ink: Color(0xffffffff),
-      accent: Color(0xfff0484e),
-      weight: FontWeight.w900,
-      spacing: 1,
-    ),
-  ),
-  BankStyle(
-    'OCBC',
-    Color(0xffce0d24),
-    Color(0xff7b071c),
-    Mark(
-      'OCBC Bank',
-      Shape.sail,
-      ink: Color(0xffffffff),
-      accent: Color(0xffffffff),
-      weight: FontWeight.w800,
-    ),
-  ),
-  BankStyle(
-    'HSBC',
-    Color(0xff2b2f36),
-    Color(0xffdb0011),
-    Mark(
-      'HSBC',
-      Shape.bowtie,
-      ink: Color(0xffffffff),
-      accent: Color(0xfff0303c),
-      weight: FontWeight.w700,
-      after: true,
-      spacing: 2,
-    ),
-  ),
+  BankStyle('Agrobank', Color(0xffb31b2e), Color(0xff570918), 'agrobank'),
+  BankStyle('UOB', Color(0xff00295a), Color(0xffd8232a), 'uob'),
+  BankStyle('OCBC', Color(0xffce0d24), Color(0xff7b071c), 'ocbc'),
+  BankStyle('HSBC', Color(0xff2b2f36), Color(0xffdb0011), 'hsbc'),
   BankStyle(
     'Standard Chartered',
     Color(0xff005d95),
     Color(0xff00634e),
-    Mark(
-      'standard chartered',
-      Shape.loops,
-      ink: Color(0xffffffff),
-      accent: Color(0xff5fe08a),
-      weight: FontWeight.w600,
-    ),
+    'standard_chartered',
   ),
-  BankStyle(
-    'GXBank',
-    Color(0xff7131d1),
-    Color(0xff351080),
-    Mark(
-      'GXBank',
-      Shape.spark,
-      ink: Color(0xffffffff),
-      accent: Color(0xffd9b8ff),
-      weight: FontWeight.w900,
-      after: true,
-    ),
-  ),
-  BankStyle(
-    'AEON Bank',
-    Color(0xff87358c),
-    Color(0xff490454),
-    Mark(
-      'AEON BANK',
-      Shape.oval,
-      ink: Color(0xffffffff),
-      accent: Color(0xffffb3f4),
-      weight: FontWeight.w800,
-      spacing: 2,
-    ),
-  ),
-  BankStyle(
-    'Boost Bank',
-    Color(0xff702154),
-    Color(0xffb4113d),
-    Mark(
-      'boost bank',
-      Shape.swoosh,
-      ink: Color(0xffffffff),
-      accent: Color(0xffff8aa5),
-      weight: FontWeight.w900,
-    ),
-  ),
+  BankStyle('GXBank', Color(0xff7131d1), Color(0xff351080), 'gxbank'),
+  BankStyle('AEON Bank', Color(0xff87358c), Color(0xff490454), 'aeon_bank'),
+  BankStyle('Boost Bank', Color(0xff702154), Color(0xffb4113d), 'boost_bank'),
   BankStyle(
     'Setel',
     Color(0xff0bb4f5),
     Color(0xff00234c),
-    Mark(
-      'setel',
-      Shape.drop,
-      ink: Color(0xff00234c),
-      accent: Color(0xffffffff),
-      weight: FontWeight.w900,
-      after: true,
-    ),
+    'setel',
     Color(0xff00234c),
   ),
   BankStyle(
     "Touch 'n Go eWallet",
     Color(0xff005abb),
     Color(0xff003780),
-    Mark(
-      "Touch 'n Go eWallet",
-      Shape.arcs,
-      ink: Color(0xffffffff),
-      accent: Color(0xffffe14d),
-      weight: FontWeight.w800,
-      italic: true,
-      after: true,
-    ),
+    'touch_n_go',
   ),
-  BankStyle(
-    'GrabPay',
-    Color(0xff00834b),
-    Color(0xff004b39),
-    Mark(
-      'GrabPay',
-      Shape.lanes,
-      ink: Color(0xffffffff),
-      accent: Color(0xffa6f0c0),
-      weight: FontWeight.w800,
-    ),
-  ),
-  BankStyle(
-    'Boost',
-    Color(0xffd62545),
-    Color(0xff8a0a30),
-    Mark(
-      'boost',
-      Shape.bolt,
-      ink: Color(0xffffffff),
-      accent: Color(0xffffd1da),
-      weight: FontWeight.w900,
-    ),
-  ),
+  BankStyle('GrabPay', Color(0xff00834b), Color(0xff004b39), 'grabpay'),
+  BankStyle('Boost', Color(0xffd62545), Color(0xff8a0a30), 'boost'),
 ];
 
 BankStyle styleFor(CardData card) {
@@ -371,7 +128,7 @@ class Backdrop extends CustomPainter {
     final area = Offset.zero & size;
     canvas.save();
     canvas.clipRect(area);
-    if (style.mark != null) {
+    if (style.logo != null) {
       canvas.drawRect(area, Paint()..color = style.start);
       if (foot > 0)
         canvas.drawRect(
@@ -493,7 +250,7 @@ Future<Uint8List> shareImage(CardData card) async {
   codec.dispose();
   try {
     final style = styleFor(card);
-    if (style.mark != null) return await _shareStand(card, style, image);
+    if (style.logo != null) return await _shareStand(card, style, image);
     final hasName = card.displayName.isNotEmpty;
     final styled = hasName;
     final side = image.width.toDouble();
@@ -568,6 +325,18 @@ Future<Uint8List> shareImage(CardData card) async {
   }
 }
 
+Future<ui.Image> _loadLogo(BankStyle style) async {
+  final data = await rootBundle.load(style.asset);
+  final codec = await ui.instantiateImageCodec(
+    data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+  );
+  try {
+    return (await codec.getNextFrame()).image;
+  } finally {
+    codec.dispose();
+  }
+}
+
 Future<Uint8List> _shareStand(
   CardData card,
   BankStyle style,
@@ -616,7 +385,22 @@ Future<Uint8List> _shareStand(
   final recorder = ui.PictureRecorder();
   final canvas = Canvas(recorder);
   Backdrop(style, foot: foot).paint(canvas, Size(width, height));
-  paintMark(canvas, Rect.fromLTWH(48, 36, width - 96, markHeight), style.mark!);
+  final logo = await _loadLogo(style);
+  final fitted = applyBoxFit(
+    BoxFit.contain,
+    Size(logo.width.toDouble(), logo.height.toDouble()),
+    Size(width - 96, markHeight),
+  );
+  canvas.drawImageRect(
+    logo,
+    Offset.zero & fitted.source,
+    Alignment.center.inscribe(
+      fitted.destination,
+      Rect.fromLTWH(48, 36, width - 96, markHeight),
+    ),
+    Paint()..filterQuality = FilterQuality.medium,
+  );
+  logo.dispose();
   canvas.drawRRect(
     RRect.fromLTRBR(
       30,

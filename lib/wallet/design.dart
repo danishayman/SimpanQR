@@ -115,7 +115,7 @@ class WalletCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = styleFor(card);
-    final stand = style.mark != null;
+    final stand = style.logo != null;
     final named = card.displayName.isNotEmpty;
     // A stand carries the display name in its frame and the label on its foot.
     final foot = MediaQuery.textScalerOf(context).scale(38) + 24;
@@ -154,7 +154,7 @@ class WalletCard extends StatelessWidget {
                       Expanded(
                         child:
                             stand
-                                ? BankMark(style, height: 30)
+                                ? BankMark(style, height: 36)
                                 : line(
                                   card.category,
                                   TextStyle(
@@ -341,7 +341,7 @@ class _EditorPageState extends State<EditorPage> {
           child: Row(
             children: [
               Container(
-                padding: EdgeInsets.all(style.mark == null ? 0 : 5),
+                padding: EdgeInsets.all(style.logo == null ? 0 : 5),
                 decoration: BoxDecoration(
                   color: pink,
                   borderRadius: BorderRadius.circular(14),
@@ -356,7 +356,12 @@ class _EditorPageState extends State<EditorPage> {
                     if (style.name.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 6),
-                        child: BankMark(style, width: 150, height: 24),
+                        child: BankMark(
+                          style,
+                          width: 150,
+                          height: 28,
+                          alignment: Alignment.centerLeft,
+                        ),
                       ),
                     if (name.isNotEmpty || label.trim().isNotEmpty)
                       line(
@@ -612,7 +617,7 @@ class _PresentationState extends State<Presentation>
   Widget build(BuildContext context) {
     final item = widget.item;
     final style = styleFor(item);
-    final stand = style.mark != null;
+    final stand = style.logo != null;
     return AnnotatedRegion(
       value: bars(style.ink.computeLuminance() > .5),
       child: Scaffold(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:simpanqr/scanner/scan.dart';
 import 'package:simpanqr/vault/vault.dart';
@@ -25,6 +26,14 @@ void main() {
     expect(entry.displayName, isEmpty);
     expect(entry.bank, isEmpty);
     expect(banks.map((b) => b.name).toSet(), hasLength(banks.length));
+  });
+  test('every provider has a logo that fits its card', () async {
+    for (final bank in banks) {
+      final data = await rootBundle.load(bank.asset);
+      final logo = readImage(data.buffer.asUint8List());
+      expect(logo.width, greaterThan(logo.height), reason: bank.name);
+      expect(logo.getPixel(0, 0).a, lessThan(255), reason: bank.name);
+    }
   });
   testWidgets(
     'select a bank, preview a name and save without changing the payload',

@@ -6,6 +6,7 @@ import 'package:simpanqr/main.dart';
 import 'package:simpanqr/scanner/scan.dart';
 import 'package:simpanqr/vault/vault.dart';
 import 'package:simpanqr/wallet/design.dart';
+import 'package:simpanqr/wallet/widgets.dart';
 import 'scan_test.dart' show sample;
 
 void main() {
@@ -74,17 +75,30 @@ void main() {
         'Group',
         0,
       );
-      await Vault.publish([
-        c,
-        c.update(lists: [1, 2]),
-      ]);
-      expect(calls.single.arguments, [
-        {
-          'lists': [1, 2],
-          'png': [3],
-        },
-      ]);
-      await Vault.publish([c]);
+      final shown = c.update(
+        lists: [1, 2],
+        bank: 'RHB',
+        displayName: 'Recipient',
+      );
+      await Vault.publish(await widgetCards([c, shown]));
+      final row = (calls.single.arguments as List).single as Map;
+      expect(row.keys.toSet(), {
+        'lists',
+        'png',
+        'bank',
+        'logo',
+        'start',
+        'end',
+        'ink',
+        'national',
+      });
+      expect(row['lists'], [1, 2]);
+      expect(row['png'], [3]);
+      expect(row['bank'], 'RHB');
+      expect(row['logo'], isNotEmpty);
+      for (final secret in ['Name', 'Group', 'Recipient', 'secret'])
+        expect(row.values, isNot(contains(secret)));
+      await Vault.publish(await widgetCards([c]));
       expect(calls.last.arguments, isEmpty);
       await Vault.publish([]);
       expect(calls.last.arguments, isEmpty);

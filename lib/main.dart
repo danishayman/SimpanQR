@@ -15,6 +15,7 @@ import 'wallet/design.dart';
 import 'wallet/marks.dart';
 import 'wallet/stack.dart';
 import 'wallet/theme.dart';
+import 'wallet/widgets.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -89,6 +90,10 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     setState(() {
       hidden = state != AppLifecycleState.resumed;
+      if (!hidden) {
+        returned?.complete();
+        returned = null;
+      }
       if ((state == AppLifecycleState.paused ||
               state == AppLifecycleState.hidden) &&
           protected &&
@@ -99,7 +104,24 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
     });
   }
 
+  Completer<void>? returned;
+
+  /// The system prompt covers the app, and reports success before the app is
+  /// back in front. Wait for that instead of treating it as having left.
+  Future<bool> inFront() async {
+    if (!hidden) return true;
+    try {
+      await (returned ??= Completer<void>()).future.timeout(
+        const Duration(seconds: 5),
+      );
+      return true;
+    } on TimeoutException {
+      return false;
+    }
+  }
+
   Future<bool> authenticate() async {
+    final before = authenticating;
     authenticating = true;
     try {
       return await auth.authenticate(
@@ -107,7 +129,7 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
         options: const AuthenticationOptions(stickyAuth: true),
       );
     } finally {
-      authenticating = false;
+      authenticating = before;
     }
   }
 
@@ -126,13 +148,13 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
       if (!ready) {
         cards = await Vault.load();
         try {
-          await Vault.publish(cards);
+          await Vault.publish(await widgetCards(cards));
         } catch (_) {
           notify('Widgets unavailable. Check App Group configuration.');
         }
         ready = true;
       }
-      if (hidden && protected) return;
+      if (protected && !await inFront()) return;
       locked = false;
       gate?.complete();
       gate = null;
@@ -164,7 +186,7 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
       if (!inSection.any((c) => c.category == category)) category = 'All';
     });
     try {
-      await Vault.publish(cards);
+      await Vault.publish(await widgetCards(cards));
     } catch (_) {
       notify('Wallet saved. Reopen to refresh widgets.');
     }

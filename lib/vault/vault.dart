@@ -220,12 +220,8 @@ class Vault {
     return openVault(await f.readAsBytes(), await key(f));
   }
 
-  static Future<void> publish(List<CardData> cards) =>
-      bridge.invokeMethod<void>('widgets', [
-        for (final card in cards)
-          if (card.playlists.isNotEmpty)
-            {'lists': card.playlists, 'png': card.code.png},
-      ]);
+  static Future<void> publish(List<Map<String, Object?>> rows) =>
+      bridge.invokeMethod<void>('widgets', rows);
   static Future<void> save(List<CardData> before, List<CardData> cards) async {
     final f = await file();
     final bytes = await seal(cards, await key(f));
