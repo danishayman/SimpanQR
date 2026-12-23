@@ -284,13 +284,18 @@ class Vault {
     return named(await openVault(await f.readAsBytes(), await key(f)));
   }
 
-  /// My QR, Others and the user's categories, including ones that only came
-  /// with restored cards.
+  /// My QR, Others and the user's categories in the user's order, including
+  /// ones that only came with restored cards.
   static Future<List<Section>> sections(List<CardData> cards) async {
     final stored = await storage.read(key: 'sections');
     final data = stored == null ? null : jsonDecode(stored);
+    final kept = [
+      for (final m in (data is Map ? data['all'] : data ?? const []) as List)
+        Section.read(m['id'], m['title']),
+    ];
     return {
-      Section.mine,
+      // Versions before 1.6.3 always showed My QR first and did not store it.
+      if (!kept.contains(Section.mine)) Section.mine,
       // A plain list is from 1.6.0, where Others could not be changed. A name
       // that came with a restored card is kept.
       if (data is! Map)
@@ -299,8 +304,7 @@ class Vault {
                 .where((s) => s == Section.others)
                 .firstOrNull ??
             Section.others,
-      for (final m in (data is Map ? data['all'] : data ?? const []) as List)
-        Section.read(m['id'], m['title']),
+      ...kept,
       for (final c in cards) c.section,
     }.toList();
   }
@@ -309,8 +313,7 @@ class Vault {
     key: 'sections',
     value: jsonEncode({
       'all': [
-        for (final s in all)
-          if (s.custom) {'id': s.id, 'title': s.title},
+        for (final s in all) {'id': s.id, 'title': s.title},
       ],
     }),
   );

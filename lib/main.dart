@@ -638,6 +638,14 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
     if (section == old) setState(() => section = next);
   }
 
+  Future<void> moveSection(int from, int to) async {
+    final all = [...sections];
+    all.insert(to, all.removeAt(from));
+    // Shown before it is stored, or the row would jump back for a moment.
+    setState(() => sections = all);
+    await Vault.setSections(all);
+  }
+
   Future<void> deleteSection(Section old) async {
     final count = cards.where((c) => c.section == old).length;
     final target = sections.firstWhere(
@@ -670,6 +678,7 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
             count: (s) => cards.where((c) => c.section == s).length,
             onAdd: newSection,
             onRename: renameSection,
+            onMove: moveSection,
             onDelete: deleteSection,
           ),
     ),
@@ -876,7 +885,7 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
         ctx,
         Icons.label_outline_rounded,
         'Categories',
-        note: 'Add, rename or delete',
+        note: 'Add, reorder, rename or delete',
       ),
       row(ctx, Icons.swap_vert, 'Reorder', enabled: inSection.length > 1),
       row(ctx, Icons.save_alt, 'Back up'),

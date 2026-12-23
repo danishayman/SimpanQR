@@ -33,6 +33,7 @@ import androidx.compose.remote.creation.actions.HostAction
 import androidx.compose.remote.creation.modifiers.RecordingModifier
 import androidx.compose.remote.creation.modifiers.WidthModifier
 import java.io.ByteArrayOutputStream
+import kotlin.math.sqrt
 
 /** Android refuses larger widgets, or shows a warning sign in place of their images. */
 private const val MAX_BYTES = 400_000
@@ -181,8 +182,14 @@ internal class Slide(private val c: Context, private val cards: List<Face>, priv
         val rim = 2
         val inner = qr.width - 2 * rim
         val from = (side - pitch * inner) / 2
+        // Some phones smooth an image as they enlarge it, so it is stored at the size it is
+        // drawn, or as close to that as many cards allow.
+        val room = MAX_PIXELS / 2 / cards.size
+        val grow = minOf(pitch.toInt(),(sqrt(room.toFloat()) / inner).toInt()).coerceAtLeast(1)
+        val dotted = Bitmap.createBitmap(image,rim,rim,inner,inner)
         out.rcPaint.setFilterBitmap(false).commit()
-        bitmap(Bitmap.createBitmap(image,rim,rim,inner,inner),(x + from).toInt().toFloat(),(y + from).toInt().toFloat(),pitch * inner,pitch * inner)
+        bitmap(Bitmap.createScaledBitmap(dotted,inner * grow,inner * grow,false),
+            (x + from).toInt().toFloat(),(y + from).toInt().toFloat(),pitch * inner,pitch * inner)
         out.rcPaint.setFilterBitmap(true).commit()
     }
 

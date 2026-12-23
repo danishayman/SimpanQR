@@ -133,6 +133,72 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('categories can be dragged into another order', (tester) async {
+    await launch(tester, [entry('One'), entry('Two', section: Section.others)]);
+    final family = Section.named('Family');
+    await tester.runAsync(() async {
+      // As stored by 1.6.1 and 1.6.2, without My QR.
+      await Vault.storage.write(
+        key: 'sections',
+        value:
+            '{"all":[{"id":"others","title":"Others"},'
+            '{"id":"${family.id}","title":"Family"}]}',
+      );
+      expect(await Vault.sections([]), [Section.mine, Section.others, family]);
+    });
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(const Wallet());
+    await work(tester);
+    await tester.tap(find.byTooltip('Wallet settings'));
+    await work(tester);
+    await tester.ensureVisible(find.text('Categories'));
+    await tester.tap(find.text('Categories'));
+    await work(tester);
+
+    Future<void> drag(String title, double rows) async {
+      final row = tester.getSize(find.byType(ListTile).first).height;
+      final finger = await tester.startGesture(
+        tester.getCenter(
+          find.descendant(
+            of: find.widgetWithText(ListTile, title),
+            matching: find.byIcon(Icons.drag_handle),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      for (var i = 0; i < 10; i++) {
+        await finger.moveBy(Offset(0, row * rows / 10));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await finger.up();
+      await tester.pumpAndSettle();
+      await work(tester);
+    }
+
+    Future<List<String>> titles() async =>
+        (await tester.runAsync(
+          () async => [
+            for (final s in await Vault.sections(await Vault.load())) s.title,
+          ],
+        ))!;
+
+    await drag('Family', -2.2);
+    expect(await titles(), ['Family', 'My QR', 'Others']);
+    await drag('My QR', 1.2);
+    expect(await titles(), ['Family', 'Others', 'My QR']);
+
+    // The tabs follow after a restart, which still opens on My QR.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(const Wallet());
+    await work(tester);
+    double left(String title) =>
+        tester.getTopLeft(find.widgetWithText(TextButton, title)).dx;
+    expect(left('Family'), lessThan(left('Others')));
+    expect(left('Others'), lessThan(left('My QR')));
+    expect(find.text('One'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a wallet from 1.6.0 keeps Others and its categories', (
     tester,
   ) async {
