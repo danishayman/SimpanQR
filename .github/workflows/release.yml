@@ -2,7 +2,7 @@ name: Publish verified APK
 on:
   push:
     branches: [main]
-    paths: ['releases/v1.6.0.md']
+    paths: ['releases/v1.6.1.md']
   workflow_dispatch:
 permissions:
   actions: read
@@ -15,10 +15,10 @@ jobs:
     env:
       GH_REPO: ${{ github.repository }}
       GH_TOKEN: ${{ github.token }}
-      SOURCE: 49fb76ff96dc0d873a149a754ca7afc4e29b3b31
-      BUILD: '51296748355'
-      EXPECTED: d3dae0992b6e8e490e0c07e3fa3a5be6340167788f66e0e71eeba3a599485ad4
-      APK: SimpanQR-1.6.0.apk
+      SOURCE: e076cb264dc42b21f89b405f9b49ebdcec82d680
+      BUILD: '51309067309'
+      EXPECTED: 5344ce2e6ac67d895f4570d5b5780934691bd9645f8e2d759209c4ea53c6d548
+      APK: SimpanQR-1.6.1.apk
     steps:
       - name: Verify source and download tested APK
         run: |
@@ -29,19 +29,19 @@ jobs:
           cp package/app-release.apk "$APK"
           echo "$EXPECTED  $APK" > SHA256SUMS.txt
           sha256sum --check SHA256SUMS.txt
-          gh api "repos/$GH_REPO/contents/releases/v1.6.0.md?ref=$GITHUB_SHA" --jq .content | base64 -d > notes.md
+          gh api "repos/$GH_REPO/contents/releases/v1.6.1.md?ref=$GITHUB_SHA" --jq .content | base64 -d > notes.md
           test -s notes.md
       - name: Create release and verify published assets
         run: |
           set -euo pipefail
           gh api "repos/$GH_REPO/compare/$SOURCE...$GITHUB_SHA" --jq '.files[].filename' > changes.txt
-          if grep -Fxv -e releases/v1.6.0.md -e .github/workflows/release.yml changes.txt; then exit 1; fi
-          if ! gh release view v1.6.0 >/dev/null 2>&1; then
-            gh release create v1.6.0 "$APK" SHA256SUMS.txt --target "$GITHUB_SHA" --title "SimpanQR v1.6.0 · Smoother widget and your own categories" --notes-file notes.md
+          if grep -Fxv -e releases/v1.6.1.md -e .github/workflows/release.yml changes.txt; then exit 1; fi
+          if ! gh release view v1.6.1 >/dev/null 2>&1; then
+            gh release create v1.6.1 "$APK" SHA256SUMS.txt --target "$GITHUB_SHA" --title "SimpanQR v1.6.1 · Tell your QR codes apart in the widget" --notes-file notes.md
           fi
-          test "$(gh api "repos/$GH_REPO/commits/v1.6.0" --jq .sha)" = "$GITHUB_SHA"
-          gh release view v1.6.0 --json url,isDraft,assets --jq '.url, .isDraft, (.assets[] | .url)'
-          gh release download v1.6.0 -D published -p "$APK" -p SHA256SUMS.txt
+          test "$(gh api "repos/$GH_REPO/commits/v1.6.1" --jq .sha)" = "$GITHUB_SHA"
+          gh release view v1.6.1 --json url,isDraft,assets --jq '.url, .isDraft, (.assets[] | .url)'
+          gh release download v1.6.1 -D published -p "$APK" -p SHA256SUMS.txt
           cmp SHA256SUMS.txt published/SHA256SUMS.txt
           cd published
           sha256sum -c SHA256SUMS.txt
