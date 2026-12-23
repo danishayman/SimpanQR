@@ -74,6 +74,27 @@ def vector(items, single=None):
             f'android:translateY="{num(move - .4)}">\n{body}\n</group>\n</vector>\n')
 
 
+def preview(wide):
+    """The widget picker's picture: a sample card with two more behind it."""
+    w, h = (220, 110) if wide else (200, 210)
+    out = [(box(20, 2, w - 40, h - 20, 12), PINK), (box(11, 10, w - 22, h - 26, 13), YELLOW),
+           (box(2, 18, w - 4, h - 20, 14), BLUE)]
+    size = h - 36 if wide else h - 62
+    x, y = (12, 26) if wide else ((w - size) / 2, 30)
+    out += [(box(x, y, size, size, 6), PINK), (box(x + 4, y + 4, size - 8, size - 8, 4), WHITE)]
+    f = (size - 20) / 39
+    out += [(path('box', (x + 10 + (a - 34.5) * f, y + 10 + (b - 23.5) * f, i * f, j * f, r * f)), c)
+            for _, (a, b, i, j, r), c in shapes()[1:]]
+    if wide:
+        out += [(box(106, 48, 92, 12, 6), WHITE), (box(106, 70, 60, 9, 4.5), YELLOW)]
+    else:
+        out += [(box(w / 2 - 40, h - 22, 80, 9, 4.5), YELLOW)]
+    body = '\n'.join(f'<path android:fillColor="{c}" android:pathData="{d}"/>' for d, c in out)
+    return ('<vector xmlns:android="http://schemas.android.com/apk/res/android" '
+            f'android:width="{w}dp" android:height="{h}dp" android:viewportWidth="{w}" android:viewportHeight="{h}">\n'
+            f'{body}\n</vector>\n')
+
+
 def bezier(p, q, r, s, n=40):
     return [tuple((1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t * t * c + t ** 3 * d
                   for a, b, c, d in zip(p, q, r, s)) for t in (i / n for i in range(n + 1))]
@@ -121,6 +142,8 @@ def main():
         mono.append((box(*eyes[i + 1]), '', ''))
     mono += [(path(k, g), '', '') for k, g, c in shapes() if c == PINK and not g[4]] + [(POCKET, '', '')]
     write(res / 'drawable/icon_mono.xml', vector(mono, '#FFFFFF'))
+    for name in ('wide', 'large'):
+        write(res / f'drawable/preview_{name}.xml', preview(name == 'wide'))
     write(res / 'values/icon.xml', f'<resources><color name="icon_back">{BLUE}</color></resources>\n')
     write(res / 'mipmap-anydpi-v26/ic_launcher.xml',
           '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'

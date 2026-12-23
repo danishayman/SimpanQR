@@ -404,15 +404,48 @@ class _EditorPageState extends State<EditorPage> {
     picked = true;
   });
 
+  /// A card without a label takes the first name it has.
+  String get title => [
+    label.trim(),
+    bank,
+    displayName.text.trim(),
+    'QR code',
+  ].map((s) => fit(s, 80)).firstWhere((s) => s.isNotEmpty);
+
   void save() => Navigator.pop(
     context,
     card.update(
-      name: label.trim(),
+      name: title,
       bank: bank,
-      displayName: displayName.text.trim(),
+      displayName: fit(displayName.text.trim(), 240),
       section: section,
     ),
   );
+
+  /// A choice beside the bank tiles, outlined like a chosen tile.
+  Widget option(String text, bool chosen, VoidCallback onTap) {
+    final scheme = Theme.of(context).colorScheme;
+    return MergeSemantics(
+      child: Semantics(
+        selected: chosen,
+        child: OutlinedButton(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: scheme.onSurface,
+            minimumSize: const Size(48, 48),
+            side: BorderSide(
+              width: chosen ? 2.5 : 1.5,
+              color: chosen ? scheme.primary : scheme.outline,
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+          ),
+          onPressed: onTap,
+          child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
+      ),
+    );
+  }
 
   Widget preview() {
     final style = styleFor(card.update(bank: bank));
@@ -472,10 +505,9 @@ class _EditorPageState extends State<EditorPage> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final quiet = TextStyle(color: scheme.onSurfaceVariant, fontSize: 14);
     const heading = TextStyle(fontSize: 15, fontWeight: FontWeight.w700);
     const gap = SizedBox(height: 20), small = SizedBox(height: 8);
-    final chosen = styleFor(card.update(bank: bank));
+    final unlisted = bank.isNotEmpty && !topBanks.contains(bank);
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.fresh ? 'Add card' : 'Edit card'),
@@ -483,7 +515,7 @@ class _EditorPageState extends State<EditorPage> {
           Padding(
             padding: const EdgeInsets.only(right: 12),
             child: FilledButton(
-              onPressed: label.trim().isEmpty ? null : save,
+              onPressed: save,
               child: Text(widget.duplicate == null ? 'Save' : 'Keep both'),
             ),
           ),
@@ -502,6 +534,48 @@ class _EditorPageState extends State<EditorPage> {
                   small,
                   SectionPicker(section, move),
                   gap,
+                  const Text('Bank/e-wallet', style: heading),
+                  small,
+                  BankPicker(bank, pickBank),
+                  small,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: option(
+                          'Others',
+                          bank.isEmpty && (picked || !widget.fresh),
+                          () => pickBank(''),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: option(
+                          unlisted ? bank : 'See all',
+                          unlisted,
+                          () async {
+                            FocusScope.of(context).unfocus();
+                            final value = await chooseBank(context, bank);
+                            if (value != null && mounted) pickBank(value);
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    initialValue: label,
+                    maxLength: 40,
+                    decoration: InputDecoration(
+                      labelText: 'Bank/e-wallet',
+                      helperText: 'Only you see this',
+                      hintText:
+                          section == Section.others
+                              ? 'Or a name or nickname'
+                              : 'For example, Maybank',
+                    ),
+                    onChanged: rename,
+                  ),
+                  gap,
                   if (widget.duplicate != null)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 14),
@@ -511,77 +585,41 @@ class _EditorPageState extends State<EditorPage> {
                       ),
                     ),
                   if (widget.photo != null) ...[
-                    const Text('Original image', style: heading),
-                    small,
-                    SourcePhoto(widget.photo!),
-                    small,
-                    Text(
-                      'Shown only while adding. The image is not saved.',
-                      style: quiet,
-                    ),
+                    SourcePhoto(widget.photo!, height: 200),
                     gap,
                   ],
                   preview(),
                   gap,
-                  TextFormField(
-                    initialValue: label,
-                    maxLength: 40,
-                    decoration: InputDecoration(
-                      labelText: 'Label',
-                      helperText:
-                          'Private. Left out of fullscreen and shared PNGs.',
-                      hintText:
-                          section == Section.others
-                              ? 'Name or nickname'
-                              : 'For example, Maybank',
-                    ),
-                    onChanged: rename,
-                  ),
-                  const SizedBox(height: 16),
                   TextFormField(
                     controller: displayName,
                     maxLength: 80,
                     decoration: const InputDecoration(
                       labelText: 'Display name',
                       hintText: 'Optional',
-                      helperText:
-                          'Visible in fullscreen and shared PNGs. Does not change the recipient.',
+                      helperText: 'Shown under the QR and when you share it',
                     ),
                     onChanged: (_) => setState(() {}),
                   ),
-                  const SizedBox(height: 16),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Bank or e-wallet', style: heading),
-                    subtitle: Text(bank.isEmpty ? 'See all' : bank),
-                    leading: BankChip(chosen),
-                    trailing: const Icon(Icons.expand_more),
-                    onTap: () async {
-                      FocusScope.of(context).unfocus();
-                      final value = await chooseBank(context, bank);
-                      if (value != null && mounted) pickBank(value);
-                    },
-                  ),
-                  small,
-                  BankPicker(bank, pickBank),
-                  gap,
-                  const Divider(),
-                  ExpansionTile(
-                    tilePadding: EdgeInsets.zero,
-                    shape: const Border(),
-                    title: const Text('Decoded preview', style: heading),
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: Text(
-                          card.code.text.isEmpty
-                              ? 'Binary content'
-                              : card.code.text,
-                          textDirection: TextDirection.ltr,
+                  if (!widget.fresh) ...[
+                    gap,
+                    const Divider(),
+                    ExpansionTile(
+                      tilePadding: EdgeInsets.zero,
+                      shape: const Border(),
+                      title: const Text('Decoded preview', style: heading),
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Text(
+                            card.code.text.isEmpty
+                                ? 'Binary content'
+                                : card.code.text,
+                            textDirection: TextDirection.ltr,
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
+                      ],
+                    ),
+                  ],
                   if (widget.onDelete != null)
                     TextButton(
                       style: TextButton.styleFrom(

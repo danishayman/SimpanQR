@@ -11,11 +11,13 @@ import 'scanner/scan.dart';
 import 'vault/vault.dart';
 import 'wallet/banks.dart';
 import 'wallet/cards_page.dart';
+import 'wallet/choose.dart';
 import 'wallet/design.dart';
 import 'wallet/marks.dart';
 import 'wallet/stack.dart';
 import 'wallet/theme.dart';
 import 'wallet/welcome.dart';
+import 'wallet/widgets.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -23,7 +25,9 @@ void main() {
     FlutterError.onError = (_) {};
     PlatformDispatcher.instance.onError = (_, __) => true;
   }
-  runApp(const Wallet());
+  // Android opens this route when a widget is dropped on the home screen.
+  final choosing = PlatformDispatcher.instance.defaultRouteName == '/widget';
+  runApp(choosing ? const ChooseApp() : const Wallet());
 }
 
 class Wallet extends StatefulWidget {
@@ -150,6 +154,7 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
       if (!ready) {
         cards = await Vault.load();
         owner = await Vault.name();
+        await refreshWidgets();
         ready = true;
       }
       if (protected && !await inFront()) return;
@@ -177,9 +182,18 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> refreshWidgets() async {
+    try {
+      await publishWidgets(cards);
+    } catch (_) {
+      notify('Could not update the widget. Reopen SimpanQR to try again.');
+    }
+  }
+
   Future<void> save(List<CardData> next) async {
     await Vault.save(next);
     setState(() => cards = next);
+    await refreshWidgets();
     HapticFeedback.selectionClick();
   }
 

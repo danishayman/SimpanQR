@@ -275,7 +275,7 @@ Future<String?> chooseBank(BuildContext context, String current) {
                                   return ListTile(
                                     leading: BankChip(b),
                                     title: Text(
-                                      b.name.isEmpty ? 'No bank' : b.name,
+                                      b.name.isEmpty ? 'Others' : b.name,
                                     ),
                                     selected: b.name == current,
                                     trailing:

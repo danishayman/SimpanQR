@@ -79,10 +79,10 @@ void main() {
         'Sample Name',
       );
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Bank or e-wallet'));
-      await tester.tap(find.text('Bank or e-wallet'));
+      await tester.ensureVisible(find.text('See all'));
+      await tester.tap(find.text('See all'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('RHB'));
+      await tester.tap(find.text('RHB').last);
       await tester.pumpAndSettle();
       expect(find.text('Sample Name'), findsWidgets);
       await tester.tap(find.text('Save'));

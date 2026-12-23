@@ -1,0 +1,4 @@
+<resources>
+<string name="widget_empty">Tap to choose which QR codes to show here.</string>
+<string name="widget_about">Swipe up or down through the QR codes you choose.</string>
+</resources>

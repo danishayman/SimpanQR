@@ -1,0 +1,309 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:local_auth/local_auth.dart';
+import '../vault/vault.dart';
+import 'banks.dart';
+import 'marks.dart';
+import 'theme.dart';
+import 'widgets.dart';
+
+const chooser = MethodChannel('my.simpan/choose');
+
+/// The pop-up over the home screen, shown when a widget is dropped or edited.
+class ChooseApp extends StatefulWidget {
+  const ChooseApp({super.key});
+  @override
+  State<ChooseApp> createState() => _ChooseAppState();
+}
+
+class _ChooseAppState extends State<ChooseApp> with WidgetsBindingObserver {
+  ThemeMode mode = ThemeMode.system;
+  List<CardData>? cards;
+  int id = 0;
+  Choice? choice;
+  bool failed = false, verifying = false, saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => load());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  // An unlocked or outdated list must not wait in the background.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused && !verifying) close();
+  }
+
+  Future<void> close({bool done = false}) =>
+      chooser.invokeMethod<void>('close', done);
+
+  Future<void> load() async {
+    setState(() => failed = false);
+    try {
+      final theme = await Vault.storage.read(key: 'theme');
+      mode =
+          ThemeMode.values.where((m) => m.name == theme).firstOrNull ??
+          ThemeMode.system;
+      if (await Vault.locked()) {
+        verifying = true;
+        try {
+          if (!await LocalAuthentication().authenticate(
+            localizedReason: 'Verify your identity to choose QR codes',
+            options: const AuthenticationOptions(stickyAuth: true),
+          )) {
+            return await close();
+          }
+        } finally {
+          verifying = false;
+        }
+      }
+      final current = await chooser.invokeMapMethod<String, Object?>('current');
+      id = current!['id'] as int;
+      final before = current['choice'] as String?;
+      if (before != null) choice = Choice.read(before);
+      cards = await Vault.load();
+    } catch (_) {
+      failed = true;
+    }
+    if (mounted) setState(() {});
+  }
+
+  Future<void> save() async {
+    setState(() => saving = true);
+    try {
+      await publishWidget(id, choice!, cards!);
+      await close(done: true);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          failed = true;
+          saving = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    debugShowCheckedModeBanner: false,
+    // The platform route only selects this app. There is one page.
+    initialRoute: '/',
+    themeMode: mode,
+    theme: susun(Brightness.light),
+    darkTheme: susun(Brightness.dark),
+    home: Builder(
+      builder:
+          (context) => PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (_, _) => close(),
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: Semantics(
+                    label: 'Cancel',
+                    button: true,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: close,
+                    ),
+                  ),
+                ),
+                if (cards != null || failed)
+                  Align(
+                    alignment: Alignment.bottomCenter,
+                    child: ChooseSheet(
+                      cards: cards,
+                      choice: choice,
+                      failed: failed,
+                      onChanged: (next) => setState(() => choice = next),
+                      onDone: saving ? null : save,
+                      onRetry: load,
+                      onClose: close,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+    ),
+  );
+}
+
+class ChooseSheet extends StatelessWidget {
+  const ChooseSheet({
+    super.key,
+    required this.cards,
+    required this.choice,
+    required this.onChanged,
+    required this.onDone,
+    required this.onRetry,
+    required this.onClose,
+    this.failed = false,
+  });
+
+  /// Null when the wallet could not be opened.
+  final List<CardData>? cards;
+  final Choice? choice;
+  final bool failed;
+  final ValueChanged<Choice> onChanged;
+  final VoidCallback? onDone;
+  final VoidCallback onRetry, onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final all = cards ?? const <CardData>[];
+    final picked = choice?.ids ?? const <String>{};
+    final ready = choice != null && choice!.from(all).isNotEmpty;
+    final quiet = Theme.of(context).colorScheme.onSurfaceVariant;
+    const heading = TextStyle(fontSize: 15, fontWeight: FontWeight.w700);
+
+    Widget group(IconData icon, String title, Choice option) {
+      final count = option.from(all).length;
+      final chosen = '$choice' == '$option';
+      return ListTile(
+        enabled: count > 0,
+        selected: chosen,
+        leading: Icon(icon),
+        title: Text(title, style: const TextStyle(fontSize: 17)),
+        subtitle: Text(
+          count == 0
+              ? 'None yet'
+              : count == 1
+              ? '1 code'
+              : '$count codes',
+        ),
+        trailing: Icon(
+          chosen ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+        ),
+        onTap: () => onChanged(option),
+      );
+    }
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxWidth: 600,
+        maxHeight: MediaQuery.sizeOf(context).height * .85,
+      ),
+      child: Material(
+        color: Theme.of(context).colorScheme.surface,
+        clipBehavior: Clip.antiAlias,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  padding: const EdgeInsets.fromLTRB(8, 24, 8, 0),
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+                      child: Text(
+                        'What should this widget show?',
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    if (!failed && all.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                        child: Text(
+                          'Anyone who sees your home screen can scan these, even while SimpanQR is locked.',
+                          style: TextStyle(color: quiet, fontSize: 14),
+                        ),
+                      ),
+                    if (failed || all.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Text(
+                          failed
+                              ? 'Could not open the wallet. Try again.'
+                              : 'There are no QR codes yet. Open SimpanQR and add one first.',
+                          style: const TextStyle(fontSize: 16, height: 1.45),
+                        ),
+                      )
+                    else ...[
+                      group(
+                        Icons.star_outline_rounded,
+                        'Favorites',
+                        const Choice.favorites(),
+                      ),
+                      group(
+                        Icons.qr_code_2_rounded,
+                        Section.mine.title,
+                        const Choice.of(Section.mine),
+                      ),
+                      group(
+                        Icons.people_outline_rounded,
+                        Section.others.title,
+                        const Choice.of(Section.others),
+                      ),
+                      const Padding(
+                        padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
+                        child: Text('Or pick QR codes', style: heading),
+                      ),
+                      for (final c in all)
+                        CheckboxListTile(
+                          value: picked.contains(c.id),
+                          secondary: BankChip(styleFor(c)),
+                          title: Text(
+                            c.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          subtitle: Text(c.section.title),
+                          onChanged:
+                              (on) => onChanged(
+                                Choice.only(
+                                  on == true
+                                      ? {...picked, c.id}
+                                      : ({...picked}..remove(c.id)),
+                                ),
+                              ),
+                        ),
+                    ],
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(64, 56),
+                  ),
+                  onPressed:
+                      failed
+                          ? onRetry
+                          : all.isEmpty
+                          ? onClose
+                          : ready
+                          ? onDone
+                          : null,
+                  child: Text(
+                    failed
+                        ? 'Try again'
+                        : all.isEmpty
+                        ? 'Close'
+                        : 'Show in widget',
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

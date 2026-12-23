@@ -10,5 +10,19 @@
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
         </activity>
         <meta-data android:name="flutterEmbedding" android:value="2"/>
+        <activity android:name=".Choose" android:exported="false" android:taskAffinity="" android:theme="@style/ChooseTheme" android:excludeFromRecents="true"
+            android:hardwareAccelerated="true" android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE"/></intent-filter>
+        </activity>
+        <receiver android:name=".Wide" android:label="SimpanQR Wide" android:icon="@mipmap/ic_launcher" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/wide"/>
+        </receiver>
+        <receiver android:name=".Large" android:label="SimpanQR Large" android:icon="@mipmap/ic_launcher" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/large"/>
+        </receiver>
+        <service android:name=".Cards" android:permission="android.permission.BIND_REMOTEVIEWS" android:exported="false"/>
     </application>
 </manifest>

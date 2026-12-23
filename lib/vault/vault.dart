@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math';
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show StringCharacters;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../scanner/scan.dart';
 
@@ -17,6 +18,18 @@ enum Section {
 
   const Section(this.title);
   final String title;
+}
+
+/// Cuts text to what a stored card may hold. Text fields count an emoji as one
+/// character, but it can take many units here, and one card over the limit
+/// would stop the whole wallet from opening.
+String fit(String text, int units) {
+  final out = StringBuffer();
+  for (final part in text.characters) {
+    if (out.length + part.length > units) break;
+    out.write(part);
+  }
+  return '$out';
 }
 
 class CardData {

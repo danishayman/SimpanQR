@@ -33,9 +33,9 @@ void main() {
     );
     await tester.tap(find.text('Edit'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Others'));
+    await tester.ensureVisible(find.text('Others').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Others'));
+    await tester.tap(find.text('Others').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();

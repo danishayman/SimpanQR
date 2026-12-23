@@ -104,5 +104,5 @@ press('My QR codes')
 assert find('OfflineTest')
 print('Section isolation confirmed', flush=True)
 providers = shell('dumpsys', 'appwidget')
-assert APP not in providers
-print('No widget providers registered', flush=True)
+assert APP + '.Wide' in providers and APP + '.Large' in providers
+print('Widget providers registered', flush=True)

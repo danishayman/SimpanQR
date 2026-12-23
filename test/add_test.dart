@@ -11,7 +11,7 @@ import 'stack_test.dart' show entry, launch, work;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  final label = find.widgetWithText(TextFormField, 'Label');
+  final label = find.widgetWithText(TextFormField, 'Bank/e-wallet');
   final display = find.widgetWithText(TextFormField, 'Display name');
 
   Future<CardData? Function()> add(
@@ -61,14 +61,14 @@ void main() {
     expect(find.text('Category'), findsNothing);
     expect(name(tester), 'Danish');
     await tester.enterText(display, 'Danish A');
-    await tester.tap(find.text('Others'));
+    await tester.tap(find.text('Others').first);
     await tester.pumpAndSettle();
     expect(name(tester), isEmpty);
     await tester.enterText(display, 'Aina');
     await tester.tap(find.text('My QR codes'));
     await tester.pumpAndSettle();
     expect(name(tester), 'Danish A');
-    await tester.tap(find.text('Others'));
+    await tester.tap(find.text('Others').first);
     await tester.pumpAndSettle();
     expect(name(tester), 'Aina');
   });
@@ -104,6 +104,30 @@ void main() {
     expect(saved()?.bank, 'CIMB');
     expect(saved()?.displayName, 'Danish');
     expect(topBanks, contains('CIMB'));
+  });
+
+  testWidgets('banks sit under Keep in, with Others for any other code', (
+    tester,
+  ) async {
+    final saved = await add(tester);
+    double top(Finder f) => tester.getTopLeft(f).dy;
+    final others = find.widgetWithText(OutlinedButton, 'Others');
+    expect(
+      top(find.byType(BankPicker)),
+      greaterThan(top(find.text('Keep in'))),
+    );
+    expect(top(find.byType(BankPicker)), lessThan(top(label)));
+    expect(top(others), lessThan(top(label)));
+    await tester.tap(find.byTooltip('CIMB'));
+    await tester.tap(others);
+    await tester.enterText(label, 'Maybank stall');
+    await tester.pumpAndSettle();
+    expect(bank(tester), isEmpty, reason: 'chosen by hand');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(saved()?.bank, isEmpty);
+    expect(saved()?.label, 'Maybank stall');
+    expect(saved()?.section, Section.mine);
   });
 
   testWidgets('the first launch asks for a name once', (tester) async {

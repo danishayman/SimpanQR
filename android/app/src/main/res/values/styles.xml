@@ -1,4 +1,10 @@
 <resources>
 <style name="LaunchTheme" parent="Theme.AppCompat.DayNight.NoActionBar"><item name="android:windowBackground">#FFFFFF</item></style>
 <style name="NormalTheme" parent="Theme.AppCompat.DayNight.NoActionBar"/>
+<style name="ChooseTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
+<item name="android:windowIsTranslucent">true</item>
+<item name="android:windowBackground">@android:color/transparent</item>
+<item name="android:backgroundDimEnabled">true</item>
+<item name="android:statusBarColor">@android:color/transparent</item>
+</style>
 </resources>

@@ -9,10 +9,10 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 
-class MainActivity : FlutterFragmentActivity() {
+open class MainActivity : FlutterFragmentActivity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        // Versions up to 1.4.1 kept QR images here for home-screen widgets, outside the lock.
+        // Versions up to 1.4.1 kept the QR images for all widgets here. Each now has its own.
         AtomicFile(File(noBackupFilesDir,"playlists")).delete()
         // Screenshots are allowed, but the task switcher must not show cards.
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
@@ -34,6 +34,12 @@ class MainActivity : FlutterFragmentActivity() {
         MethodChannel(engine.dartExecutor.binaryMessenger,"my.simpan/wallet").setMethodCallHandler { call, reply ->
             try {
                 when(call.method) {
+                    "widgets" -> reply.success(chosen(this))
+                    "widget" -> {
+                        publish(this,call.argument<Int>("id")!!,call.argument<String>("choice")!!,
+                            call.argument<List<*>>("cards")!!)
+                        reply.success(null)
+                    }
                     "directory" -> reply.success(noBackupFilesDir.absolutePath)
                     "brightness" -> {
                         window.attributes = window.attributes.apply {
