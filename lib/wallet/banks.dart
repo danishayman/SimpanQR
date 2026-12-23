@@ -43,6 +43,15 @@ const banks = [
     'maybank',
     Color(0xff201703),
   ),
+  // Wordmarks in a plain typeface, not the providers' own logos.
+  BankStyle(
+    'MAE',
+    Color(0xffffd400),
+    Color(0xff17171c),
+    'mae',
+    Color(0xff201703),
+  ),
+  BankStyle('ShopeePay', Color(0xffee4d2d), Color(0xff9c2410), 'shopeepay'),
   BankStyle('CIMB', Color(0xffb5121b), Color(0xff6d0710), 'cimb'),
   BankStyle(
     'RHB',
@@ -108,6 +117,7 @@ const banks = [
 /// Offered directly in the editor. The rest are one tap further, in the list.
 const topBanks = [
   'Maybank',
+  'MAE',
   'CIMB',
   'Public Bank',
   'RHB',
@@ -115,11 +125,14 @@ const topBanks = [
   'Bank Islam',
   "Touch 'n Go eWallet",
   'GrabPay',
+  'ShopeePay',
 ];
 
 /// Other ways people write a provider. Its full name always matches.
 const _aliases = {
   'Maybank': ['maybank2u', 'm2u'],
+  'MAE': ['mae by maybank'],
+  'ShopeePay': ['shopee pay', 'shopee', 'spay'],
   'Public Bank': ['publicbank', 'pbe', 'pbb'],
   'Hong Leong Bank': ['hong leong', 'hlb'],
   'Bank Islam': ['bankislam'],
@@ -148,6 +161,8 @@ BankStyle? bankIn(String label) {
   var at = text.length, length = 0;
   for (final bank in banks) {
     for (final name in [bank.name, ...?_aliases[bank.name]]) {
+      // Mae is also a person's name.
+      if (name == 'MAE' && !RegExp(r'\bMAE\b').hasMatch(label)) continue;
       final word = _plain(name);
       final i = text.indexOf(word);
       if (i < 0 || i > at || (i == at && word.length <= length)) continue;

@@ -26,15 +26,7 @@ void main() {
 
   testWidgets('a widget gets no private text', (tester) async {
     final row = (await widgetCards([mine])).single;
-    expect(row.keys, {
-      'png',
-      'bank',
-      'logo',
-      'start',
-      'end',
-      'ink',
-      'national',
-    });
+    expect(row.keys, {'id', 'png', 'bank', 'logo', 'color'});
     for (final private in ['Mine', 'Danish', 'fixture']) {
       expect(row.values, isNot(contains(private)));
     }

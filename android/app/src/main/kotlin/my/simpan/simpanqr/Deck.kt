@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -16,22 +17,26 @@ import android.graphics.PorterDuffColorFilter
 import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
 import android.graphics.RectF
-import android.graphics.Typeface
 import android.net.Uri
+import android.os.Build
+import android.os.Bundle
 import android.util.AtomicFile
+import android.view.View
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
+import java.util.concurrent.Executors
 import kotlin.math.sqrt
 
 private const val PINK = 0xffd60062.toInt()
 private const val NIGHT = 0xff17171c.toInt()
+/** Opens a snapshot that has card ids. Older ones start with their number of cards. */
+private const val MARKED = -2
 
 /** A card the user allowed on the home screen, outside the app lock. */
-private class Face(val start: Int, val end: Int, val ink: Int,
-    val national: Boolean, val bank: String, val logo: ByteArray, val png: ByteArray)
+private class Face(val id: String, val color: Int, val bank: String, val logo: ByteArray, val png: ByteArray)
 
 private fun snapshot(c: Context, id: Int) = AtomicFile(File(c.noBackupFilesDir,"widget-$id"))
 private fun choices(c: Context) = c.getSharedPreferences("widgets",0)
@@ -39,9 +44,14 @@ private fun choices(c: Context) = c.getSharedPreferences("widgets",0)
 private fun faces(c: Context, id: Int): List<Face> = try {
     DataInputStream(snapshot(c,id).openRead().buffered()).use { data ->
         fun bytes() = ByteArray(data.readInt()).also { data.readFully(it) }
-        List(data.readInt()) {
-            Face(data.readInt(),data.readInt(),data.readInt(),
-                data.readBoolean(),data.readUTF(),bytes(),bytes())
+        val first = data.readInt()
+        if (first == MARKED) List(data.readInt()) {
+            Face(data.readUTF(),data.readInt(),data.readUTF(),bytes(),bytes())
+        } else List(first) {
+            // Version 1.5.0 also stored two more colors and a flag, but no id.
+            val color = data.readInt()
+            data.skipBytes(9)
+            Face("",color,data.readUTF(),bytes(),bytes())
         }
     }
 } catch (_: Exception) { emptyList() }
@@ -52,11 +62,12 @@ private fun write(c: Context, id: Int, rows: List<*>) {
     val out = file.startWrite()
     try {
         val data = DataOutputStream(out)
+        data.writeInt(MARKED)
         data.writeInt(rows.size)
         for (row in rows) {
             val item = row as Map<*,*>
-            for (key in listOf("start","end","ink")) data.writeInt((item[key] as Number).toInt())
-            data.writeBoolean(item["national"] == true)
+            data.writeUTF(item["id"] as String)
+            data.writeInt((item["color"] as Number).toInt())
             data.writeUTF(item["bank"] as String)
             for (key in listOf("logo","png")) {
                 val bytes = item[key] as ByteArray? ?: ByteArray(0)
@@ -86,6 +97,8 @@ internal fun chosen(c: Context): Map<Int,String> {
 }
 internal fun choice(c: Context, id: Int): String? = choices(c).getString("$id",null)
 
+private val painter = Executors.newSingleThreadExecutor()
+
 /** Replaces what one widget shows. */
 internal fun publish(c: Context, id: Int, choice: String, rows: List<*>) {
     val manager = AppWidgetManager.getInstance(c)
@@ -98,23 +111,38 @@ internal fun publish(c: Context, id: Int, choice: String, rows: List<*>) {
         snapshot(c,id).delete()
         throw e
     } finally {
-        show(c,manager,id)
+        // Drawing the cards takes a moment, so it must not hold up the app.
+        painter.execute { try { show(c.applicationContext,manager,id) } catch (_: Exception) {} }
     }
 }
 
 private fun show(c: Context, m: AppWidgetManager, id: Int) {
     val wide = m.getAppWidgetInfo(id)?.provider?.className == Wide::class.java.name
-    // Each widget needs its own address, or Android shares one card list between them.
-    val cards = Intent(c,Cards::class.java).setData(Uri.parse("simpanqr:${if (wide) "wide" else "large"}/$id"))
     val view = RemoteViews(c.packageName,R.layout.widget)
-    view.setRemoteAdapter(R.id.stack,cards)
-    view.setEmptyView(R.id.stack,R.id.empty)
+    if (Build.VERSION.SDK_INT >= 31) {
+        // The widget holds its cards itself. Fetching them from a service can leave
+        // it blank once Android has stopped the app.
+        val pile = Pile(c,id,wide).apply { onCreate() }
+        val items = RemoteViews.RemoteCollectionItems.Builder().setViewTypeCount(pile.viewTypeCount)
+        for (at in 0 until pile.count) pile.getViewAt(at)?.let { items.addItem(at.toLong(),it) }
+        view.setRemoteAdapter(R.id.list,items.build())
+    } else {
+        // Each widget needs its own address, or Android shares one card list between them.
+        view.setRemoteAdapter(R.id.list,Intent(c,Cards::class.java)
+            .setData(Uri.parse("simpanqr:${if (wide) "wide" else "large"}/$id")))
+    }
+    view.setEmptyView(R.id.list,R.id.empty)
+    // Each card adds its id to this, which needs a mutable intent.
+    val open = Intent(c,MainActivity::class.java).setAction("my.simpan.SHOW").addFlags(
+        Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+    view.setPendingIntentTemplate(R.id.list,PendingIntent.getActivity(c,0,open,PendingIntent.FLAG_UPDATE_CURRENT or
+        if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0))
     val setup = Intent(c,Choose::class.java).setData(Uri.parse("simpanqr:choose/$id"))
         .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     view.setOnClickPendingIntent(R.id.empty,PendingIntent.getActivity(c,id,setup,
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
     m.updateAppWidget(id,view)
-    m.notifyAppWidgetViewDataChanged(id,R.id.stack)
+    if (Build.VERSION.SDK_INT < 31) m.notifyAppWidgetViewDataChanged(id,R.id.list)
 }
 
 /** One pixel per module. Stored images have a quiet zone four modules wide on each side. */
@@ -142,55 +170,24 @@ private fun logo(face: Face): Bitmap? {
     return Bitmap.createScaledBitmap(image,(image.width * scale).toInt(),maxOf(1,(image.height * scale).toInt()),true)
 }
 
-/**
- * The pink frame around the QR. Modules keep a whole-number scale so they stay sharp.
- * The large one uses two bytes a pixel. That has no transparency, so its corners take the card's color.
- */
-private fun frame(face: Face, wide: Boolean, budget: Int): Bitmap {
+/** The QR on a white panel. Modules keep a whole-number scale so they stay sharp. */
+private fun panel(face: Face, budget: Int): Bitmap {
     val qr = modules(face.png)
-    // The frame adds about two fifths to the area of the QR.
-    val room = sqrt(maxOf(0,budget - LOGO * LOGO) / (1.4 * if (wide) 4 else 2)).toInt()
-    val scale = maxOf(1,minOf(((if (wide) 360 else 560) + qr.width - 1) / qr.width,room / qr.width))
-    val side = qr.width * scale
-    val u = side / 100f
-    val words = !wide && face.national
-    val title = if (words) 11 * u else 0f
-    val band = if (words) 12 * u else 3 * u
-    val width = side + 8 * u
-    val height = 3 * u + title + side + band
-    val out = Bitmap.createBitmap(width.toInt(),height.toInt(),if (wide) Bitmap.Config.ARGB_8888 else Bitmap.Config.RGB_565)
+    val room = sqrt(maxOf(0,budget - LOGO * LOGO * 4) / 4f).toInt()
+    val side = qr.width * maxOf(1,minOf((560 + qr.width - 1) / qr.width,room / qr.width))
+    val out = Bitmap.createBitmap(side,side,Bitmap.Config.ARGB_8888)
     val canvas = Canvas(out)
-    if (!wide) canvas.drawColor(face.start)
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    paint.color = PINK
-    canvas.drawRoundRect(RectF(0f,0f,width,height),5 * u,5 * u,paint)
-    paint.color = Color.WHITE
-    val panel = RectF(3 * u,3 * u,width - 3 * u,height - band)
-    canvas.drawRoundRect(panel,3 * u,3 * u,paint)
-    val left = ((width - side) / 2).toInt()
-    val top = (3 * u + title).toInt()
-    canvas.drawBitmap(qr,null,Rect(left,top,left + side,top + side),Paint().apply {
+    // The corners cut into the quiet zone only.
+    val round = side * .055f
+    canvas.drawRoundRect(RectF(0f,0f,side.toFloat(),side.toFloat()),round,round,
+        Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+    canvas.drawBitmap(qr,null,Rect(0,0,side,side),Paint().apply {
         isFilterBitmap = false
         // Turns the black modules pink and leaves white alone.
         colorFilter = PorterDuffColorFilter(PINK,PorterDuff.Mode.LIGHTEN)
         // White stays white, and the panel keeps its rounded corners.
         xfermode = PorterDuffXfermode(PorterDuff.Mode.MULTIPLY)
     })
-    if (words) {
-        paint.textSize = 7 * u
-        paint.typeface = Typeface.create("sans-serif",Typeface.BOLD)
-        val parts = listOf("Duit" to NIGHT,"Now" to PINK," QR" to NIGHT)
-        var x = (width - parts.sumOf { paint.measureText(it.first).toDouble() }.toFloat()) / 2
-        for ((text,color) in parts) {
-            paint.color = color
-            canvas.drawText(text,x,12 * u,paint)
-            x += paint.measureText(text)
-        }
-        paint.color = Color.WHITE
-        paint.textAlign = Paint.Align.CENTER
-        paint.textSize = 6.4f * u
-        canvas.drawText("MALAYSIA NATIONAL QR",width / 2,height - 3.8f * u,paint)
-    }
     return out
 }
 
@@ -207,9 +204,11 @@ open class Deck : AppWidgetProvider() {
         }
         edit.apply()
     }
+    // Cards are made to fit, so resizing needs new ones.
+    override fun onAppWidgetOptionsChanged(c: Context, m: AppWidgetManager, id: Int, size: Bundle) = show(c,m,id)
 }
 
-/** Supplies the cards that the home screen's own stack lets people swipe through. */
+/** Supplies the cards on Android 11 and older. */
 class Cards : RemoteViewsService() {
     override fun onGetViewFactory(intent: Intent): RemoteViewsFactory {
         val (size,id) = intent.data!!.schemeSpecificPart.split("/")
@@ -217,29 +216,51 @@ class Cards : RemoteViewsService() {
     }
 }
 
+private const val GAP = 8
+/** How much of the next card shows, so people can tell there is more. */
+private const val PEEK = 14
+
 private class Pile(val c: Context, val id: Int, val wide: Boolean) : RemoteViewsService.RemoteViewsFactory {
-    @Volatile private var cards = emptyList<Face>()
+    private class Page(val cards: List<Face>, val beside: Boolean, val size: Bitmap)
+    @Volatile private var page = Page(emptyList(),wide,shape(1,1))
+    private fun shape(w: Int, h: Int) = Bitmap.createBitmap(maxOf(1,w),maxOf(1,h),Bitmap.Config.ALPHA_8)
+
     // Android may ask for cards right after creating this, without a change first.
     override fun onCreate() = onDataSetChanged()
-    override fun onDataSetChanged() { cards = faces(c,id).take(50) }
+    override fun onDataSetChanged() {
+        val cards = faces(c,id).take(50)
+        val size = AppWidgetManager.getInstance(c).getAppWidgetOptions(id)
+        val upright = c.resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
+        fun side(key: String, other: Int) = size.getInt(key,0).takeIf { it > 0 } ?: other
+        val w = side(if (upright) AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH,350)
+        val h = side(if (upright) AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,
+            if (wide) 180 else 380) - if (cards.size > 1) GAP + PEEK else 0
+        page = Page(cards,w > h * 1.2f,shape(w / 2,h / 2))
+    }
     override fun onDestroy() {}
-    override fun getCount() = cards.size
+    override fun getCount() = page.cards.size
     override fun getLoadingView(): RemoteViews? = null
-    override fun getViewTypeCount() = 1
+    override fun getViewTypeCount() = 2
     override fun getItemId(at: Int) = at.toLong()
     override fun hasStableIds() = false
     override fun getViewAt(at: Int): RemoteViews? {
-        val all = cards
+        val now = page
+        val all = now.cards
         val face = all.getOrNull(at) ?: return null
-        val view = RemoteViews(c.packageName,if (wide) R.layout.card_wide else R.layout.card_large)
-        view.setInt(R.id.field,"setColorFilter",face.start)
-        view.setInt(R.id.foot,"setColorFilter",face.end)
-        view.setImageViewBitmap(R.id.code,frame(face,wide,budget(c,all.size)))
-        view.setContentDescription(R.id.code,"${face.bank} QR code".trim())
+        val place = if (all.size > 1) "${at + 1} of ${all.size}" else ""
+        val view = RemoteViews(c.packageName,if (now.beside) R.layout.card_wide else R.layout.card_large)
+        view.setImageViewBitmap(R.id.size,now.size)
+        view.setInt(R.id.field,"setColorFilter",face.color)
+        view.setImageViewBitmap(R.id.code,panel(face,budget(c,all.size)))
+        view.setContentDescription(R.id.code,"${face.bank} QR code $place".trim())
         // Views are reused, so a card without a logo must clear the last one.
-        view.setImageViewBitmap(R.id.logo,logo(face))
-        view.setTextViewText(R.id.count,if (all.size > 1) "${at + 1} of ${all.size}" else "")
-        view.setTextColor(R.id.count,face.ink)
+        val mark = logo(face)
+        view.setImageViewBitmap(R.id.logo,mark)
+        view.setViewVisibility(R.id.logo,if (mark == null) View.GONE else View.VISIBLE)
+        view.setTextViewText(R.id.count,place)
+        view.setViewVisibility(R.id.count,if (place.isEmpty()) View.GONE else View.VISIBLE)
+        view.setTextColor(R.id.count,if (Color.luminance(face.color) > .25f) NIGHT else Color.WHITE)
+        view.setOnClickFillInIntent(R.id.card,Intent().putExtra("card",face.id))
         return view
     }
 }

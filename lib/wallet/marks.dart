@@ -54,11 +54,19 @@ class BankChip extends StatelessWidget {
 
 /// The most used providers, as small card faces to tap.
 class BankPicker extends StatelessWidget {
-  const BankPicker(this.current, this.select, {super.key});
+  const BankPicker(
+    this.current,
+    this.select, {
+    super.key,
+    this.more = const [],
+  });
   final String current;
 
   /// Receives a provider's name, or an empty string to clear the choice.
   final ValueChanged<String> select;
+
+  /// Other choices, placed after the providers.
+  final List<Widget> more;
   @override
   Widget build(BuildContext context) => GridView(
     shrinkWrap: true,
@@ -73,6 +81,7 @@ class BankPicker extends StatelessWidget {
     children: [
       for (final name in topBanks)
         tile(context, banks.firstWhere((b) => b.name == name)),
+      ...more,
     ],
   );
 

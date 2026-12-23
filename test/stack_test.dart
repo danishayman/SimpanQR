@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -105,6 +106,39 @@ void main() {
     expect(find.text('Secret nickname'), findsOneWidget);
   });
 
+  testWidgets('fullscreen saves the shared image to the gallery', (
+    tester,
+  ) async {
+    final card = entry('Lunch', bank: 'RHB', name: 'Ali');
+    await launch(tester, [card]);
+    final folder = (await tester.runAsync(Vault.file))!.parent.path;
+    Uint8List? saved;
+    var allowed = true;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(bridge, (
+      call,
+    ) async {
+      if (call.method == 'directory') return folder;
+      if (call.method != 'save') return null;
+      saved = call.arguments as Uint8List;
+      return allowed;
+    });
+    await tester.tap(find.bySemanticsLabel('QR for Ali'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await work(tester);
+    verify(SymbolData(saved!, card.code.words, ''));
+    expect(find.text('Saved to your gallery'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+    expect(find.text('Saved to your gallery'), findsNothing);
+    allowed = false;
+    await tester.tap(find.text('Save'));
+    await work(tester);
+    expect(find.textContaining('Not saved.'), findsOneWidget);
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('search, choose, filter, clear and delete', (tester) async {
     await launch(tester, [entry('Lunch'), entry('Rent'), entry('Snacks')]);
     await tester.tap(find.byTooltip('Search all cards'));
@@ -131,6 +165,10 @@ void main() {
 
     await tester.tap(find.byTooltip('Edit'));
     await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 200)),
+    );
+    await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     await tester.ensureVisible(find.text('Delete card'));
     await tester.pump();
@@ -156,7 +194,7 @@ void main() {
     expect(find.text('Who do you pay often?'), findsOneWidget);
     expect(find.text('Mine'), findsNothing);
     expect(find.text('Gallery'), findsOneWidget);
-    await tester.tap(find.text('My QR codes'));
+    await tester.tap(find.text('My QR'));
     await tester.pumpAndSettle();
     expect(find.text('Mine'), findsOneWidget);
   });

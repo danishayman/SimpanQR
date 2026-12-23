@@ -245,17 +245,26 @@ class WalletCard extends StatelessWidget {
 }
 
 class SectionPicker extends StatelessWidget {
-  const SectionPicker(this.section, this.select, {super.key});
+  const SectionPicker(
+    this.section,
+    this.select, {
+    super.key,
+    this.sections = Section.fixed,
+  });
   final Section section;
+  final List<Section> sections;
   final ValueChanged<Section> select;
   @override
-  Widget build(BuildContext context) => Track([
-    for (final option in Section.values)
-      Pill(option.title, option == section, () => select(option)),
+  Widget build(BuildContext context) => Track(scroll: sections.length > 3, [
+    for (final option in sections)
+      Reveal(
+        option == section,
+        Pill(option.title, option == section, () => select(option)),
+      ),
   ]);
 }
 
-/// The picture a new QR came from. Held in memory while adding, never saved.
+/// The picture a QR came from.
 class SourcePhoto extends StatelessWidget {
   const SourcePhoto(this.bytes, {super.key, this.height = 280});
   final Uint8List bytes;
@@ -313,6 +322,8 @@ Future<CardData?> editor(
   bool fresh = false,
   Uint8List? photo,
   String owner = '',
+  List<Section> sections = Section.fixed,
+  Future<Section?> Function()? onNewSection,
   Future<bool> Function()? onDelete,
 }) => Navigator.push<CardData>(
   context,
@@ -326,6 +337,8 @@ Future<CardData?> editor(
           onDelete,
           photo: photo,
           owner: owner,
+          sections: sections,
+          onNewSection: onNewSection,
         ),
   ),
 );
@@ -339,14 +352,20 @@ class EditorPage extends StatefulWidget {
     super.key,
     this.photo,
     this.owner = '',
+    this.sections = Section.fixed,
+    this.onNewSection,
   });
   final CardData card;
   final String? duplicate;
   final bool fresh;
   final Uint8List? photo;
 
-  /// The user's own name, filled in on new cards under My QR codes.
+  /// The user's own name, filled in on new cards under My QR.
   final String owner;
+  final List<Section> sections;
+
+  /// Asks for a name and keeps the new category. Null when cancelled.
+  final Future<Section?> Function()? onNewSection;
 
   /// Asks for confirmation. The caller removes the card once this closes.
   final Future<bool> Function()? onDelete;
@@ -357,6 +376,7 @@ class EditorPage extends StatefulWidget {
 class _EditorPageState extends State<EditorPage> {
   late final card = widget.card;
   late var label = card.label, bank = card.bank, section = card.section;
+  late var sections = widget.sections;
   late final displayName = TextEditingController(
     text:
         widget.fresh && section == Section.mine
@@ -374,7 +394,10 @@ class _EditorPageState extends State<EditorPage> {
   void initState() {
     super.initState();
     picked = bank.isNotEmpty;
-    if (widget.fresh && section == Section.others) otherName = widget.owner;
+    // A name the app filled in is not a note, and would stay behind when the
+    // bank changes.
+    if (!widget.fresh && label == _name('', bank, card.displayName)) label = '';
+    if (widget.fresh && section != Section.mine) otherName = widget.owner;
   }
 
   @override
@@ -385,9 +408,11 @@ class _EditorPageState extends State<EditorPage> {
 
   void move(Section next) {
     if (next == section) return;
+    final swap = (next == Section.mine) != (section == Section.mine);
     setState(() {
       section = next;
-      if (!widget.fresh) return;
+      // Your own name only belongs under My QR.
+      if (!widget.fresh || !swap) return;
       final name = displayName.text;
       displayName.text = otherName;
       otherName = name;
@@ -404,13 +429,15 @@ class _EditorPageState extends State<EditorPage> {
     picked = true;
   });
 
-  /// A card without a label takes the first name it has.
-  String get title => [
-    label.trim(),
+  /// A card without notes takes the first name it has.
+  static String _name(String notes, String bank, String displayName) => [
+    notes.trim(),
     bank,
-    displayName.text.trim(),
+    displayName.trim(),
     'QR code',
   ].map((s) => fit(s, 80)).firstWhere((s) => s.isNotEmpty);
+
+  String get title => _name(label, bank, displayName.text);
 
   void save() => Navigator.pop(
     context,
@@ -428,20 +455,23 @@ class _EditorPageState extends State<EditorPage> {
     return MergeSemantics(
       child: Semantics(
         selected: chosen,
-        child: OutlinedButton(
-          style: OutlinedButton.styleFrom(
-            foregroundColor: scheme.onSurface,
-            minimumSize: const Size(48, 48),
-            side: BorderSide(
-              width: chosen ? 2.5 : 1.5,
-              color: chosen ? scheme.primary : scheme.outline,
+        child: Padding(
+          padding: const EdgeInsets.all(3),
+          child: OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: scheme.onSurface,
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              side: BorderSide(
+                width: chosen ? 2.5 : 1.5,
+                color: chosen ? scheme.primary : scheme.outline,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(11),
+              ),
             ),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-            ),
+            onPressed: onTap,
+            child: FittedBox(fit: BoxFit.scaleDown, child: Text(text)),
           ),
-          onPressed: onTap,
-          child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis),
         ),
       ),
     );
@@ -513,11 +543,8 @@ class _EditorPageState extends State<EditorPage> {
         title: Text(widget.fresh ? 'Add card' : 'Edit card'),
         actions: [
           Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: FilledButton(
-              onPressed: save,
-              child: Text(widget.duplicate == null ? 'Save' : 'Keep both'),
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: FilledButton(onPressed: save, child: const Text('Save')),
           ),
         ],
       ),
@@ -530,50 +557,53 @@ class _EditorPageState extends State<EditorPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text('Keep in', style: heading),
-                  small,
-                  SectionPicker(section, move),
+                  Row(
+                    children: [
+                      const Expanded(child: Text('Keep in', style: heading)),
+                      if (widget.onNewSection != null)
+                        TextButton.icon(
+                          onPressed: () async {
+                            final made = await widget.onNewSection!();
+                            if (made == null || !mounted) return;
+                            sections = [...sections, made];
+                            move(made);
+                          },
+                          icon: const Icon(Icons.add, size: 20),
+                          label: const Text('New category'),
+                        ),
+                    ],
+                  ),
+                  if (widget.onNewSection == null) small,
+                  SectionPicker(section, move, sections: sections),
                   gap,
                   const Text('Bank/e-wallet', style: heading),
                   small,
-                  BankPicker(bank, pickBank),
-                  small,
-                  Row(
-                    children: [
-                      Expanded(
-                        child: option(
-                          'Others',
-                          bank.isEmpty && (picked || !widget.fresh),
-                          () => pickBank(''),
-                        ),
+                  BankPicker(
+                    bank,
+                    pickBank,
+                    more: [
+                      option(
+                        'Others',
+                        bank.isEmpty && (picked || !widget.fresh),
+                        () => pickBank(''),
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: option(
-                          unlisted ? bank : 'See all',
-                          unlisted,
-                          () async {
-                            FocusScope.of(context).unfocus();
-                            final value = await chooseBank(context, bank);
-                            if (value != null && mounted) pickBank(value);
-                          },
-                        ),
-                      ),
+                      option(unlisted ? bank : 'See all', unlisted, () async {
+                        FocusScope.of(context).unfocus();
+                        final value = await chooseBank(context, bank);
+                        if (value != null && mounted) pickBank(value);
+                      }),
                     ],
                   ),
                   const SizedBox(height: 16),
                   TextFormField(
-                    initialValue: label,
-                    maxLength: 40,
-                    decoration: InputDecoration(
-                      labelText: 'Bank/e-wallet',
-                      helperText: 'Only you see this',
-                      hintText:
-                          section == Section.others
-                              ? 'Or a name or nickname'
-                              : 'For example, Maybank',
+                    controller: displayName,
+                    maxLength: 80,
+                    decoration: const InputDecoration(
+                      labelText: 'Display name',
+                      hintText: 'Optional',
+                      helperText: 'Shown under the QR and when you share it',
                     ),
-                    onChanged: rename,
+                    onChanged: (_) => setState(() {}),
                   ),
                   gap,
                   if (widget.duplicate != null)
@@ -591,14 +621,17 @@ class _EditorPageState extends State<EditorPage> {
                   preview(),
                   gap,
                   TextFormField(
-                    controller: displayName,
-                    maxLength: 80,
-                    decoration: const InputDecoration(
-                      labelText: 'Display name',
-                      hintText: 'Optional',
-                      helperText: 'Shown under the QR and when you share it',
+                    initialValue: label,
+                    maxLength: 40,
+                    decoration: InputDecoration(
+                      labelText: 'Notes',
+                      helperText: 'Only you see this',
+                      hintText:
+                          section != Section.mine
+                              ? 'For example, a name or nickname'
+                              : 'Optional',
                     ),
-                    onChanged: (_) => setState(() {}),
+                    onChanged: rename,
                   ),
                   if (!widget.fresh) ...[
                     gap,
@@ -643,14 +676,18 @@ class _EditorPageState extends State<EditorPage> {
 
 class Presentation extends StatefulWidget {
   final CardData item;
-  final VoidCallback? onShare;
-  const Presentation(this.item, {super.key, this.onShare});
+  final VoidCallback? onShare, onSave;
+  const Presentation(this.item, {super.key, this.onShare, this.onSave});
   @override
   State<Presentation> createState() => _PresentationState();
 }
 
 class _PresentationState extends State<Presentation>
     with WidgetsBindingObserver {
+  /// Tapping a widget can replace one code with another. The one that closes
+  /// must not dim the screen for the one that opened.
+  static int open = 0;
+
   void brightness(bool on) async {
     try {
       await bridge.invokeMethod<void>('brightness', on);
@@ -663,6 +700,7 @@ class _PresentationState extends State<Presentation>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    open++;
     brightness(true);
   }
 
@@ -672,7 +710,7 @@ class _PresentationState extends State<Presentation>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    brightness(false);
+    if (--open == 0) brightness(false);
     super.dispose();
   }
 
@@ -762,15 +800,41 @@ class _PresentationState extends State<Presentation>
                     padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 560),
-                      child: FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          foregroundColor: night,
-                          minimumSize: const Size.fromHeight(56),
-                        ),
-                        onPressed: widget.onShare,
-                        icon: const Icon(Icons.ios_share),
-                        label: const Text('Share PNG'),
+                      child: Row(
+                        spacing: 10,
+                        children: [
+                          for (final (label, hint, icon, run) in [
+                            (
+                              'Save',
+                              'Save to gallery',
+                              Icons.download_rounded,
+                              widget.onSave,
+                            ),
+                            (
+                              'Share PNG',
+                              'Share PNG',
+                              Icons.ios_share,
+                              widget.onShare,
+                            ),
+                          ])
+                            if (run != null)
+                              Expanded(
+                                child: FilledButton.icon(
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: Colors.white,
+                                    foregroundColor: night,
+                                    minimumSize: const Size.fromHeight(56),
+                                  ),
+                                  onPressed: run,
+                                  icon: Icon(icon),
+                                  label: Text(
+                                    label,
+                                    maxLines: 1,
+                                    semanticsLabel: hint,
+                                  ),
+                                ),
+                              ),
+                        ],
                       ),
                     ),
                   ),

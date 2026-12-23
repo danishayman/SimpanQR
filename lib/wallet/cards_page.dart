@@ -81,7 +81,9 @@ class _CardsPageState extends State<CardsPage> {
                       hintText:
                           widget.section == Section.mine
                               ? 'Search my codes'
-                              : 'Search people',
+                              : widget.section == Section.others
+                              ? 'Search people'
+                              : 'Search ${widget.section.title}',
                       filled: true,
                       fillColor: scheme.surfaceContainerHighest,
                       enabledBorder: OutlineInputBorder(

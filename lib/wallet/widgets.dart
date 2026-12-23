@@ -22,7 +22,7 @@ class Choice {
     final value = text.substring(at + 1);
     return switch (at < 0 ? text : text.substring(0, at)) {
       'favorites' => const Choice.favorites(),
-      'section' => Choice.of(Section.values.byName(value)),
+      'section' => Choice.of(Section(value, '')),
       'cards' => Choice.only({...value.split(',').where((s) => s.isNotEmpty)}),
       _ => throw const FormatException(),
     };
@@ -33,7 +33,7 @@ class Choice {
       favorites
           ? 'favorites'
           : section != null
-          ? 'section:${section!.name}'
+          ? 'section:${section!.id}'
           : 'cards:${ids.join(',')}';
 
   List<CardData> from(List<CardData> cards) => [
@@ -59,13 +59,12 @@ Future<List<Map<String, Object?>>> widgetCards(List<CardData> cards) async {
       logo = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
     }
     rows.add({
+      // Random, and only used to open the card when it is tapped.
+      'id': card.id,
       'png': card.code.png,
       'bank': style.name,
       'logo': logo,
-      'start': style.start.toARGB32(),
-      'end': style.end.toARGB32(),
-      'ink': style.footInk.toARGB32(),
-      'national': isDuitNow(card),
+      'color': style.start.toARGB32(),
     });
   }
   return rows;

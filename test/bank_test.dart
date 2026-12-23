@@ -37,6 +37,9 @@ void main() {
       'Boost Bank': 'Boost Bank',
       'CIMB to Maybank': 'CIMB',
       'Hong Leong': 'Hong Leong Bank',
+      'MAE': 'MAE',
+      'my MAE by Maybank': 'MAE',
+      'Shopee': 'ShopeePay',
     };
     labels.forEach((label, name) => expect(bankIn(label)?.name, name));
     for (final other in ['', 'Lunch', 'Mae', 'Grabowski', 'Boosted'])

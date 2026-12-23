@@ -1,4 +1,5 @@
 import Flutter
+import Photos
 import UIKit
 
 @main
@@ -25,6 +26,24 @@ import UIKit
           attributes.isExcludedFromBackup = true
           try folder.setResourceValues(attributes)
           reply(folder.path)
+        case "save":
+          guard let png = call.arguments as? FlutterStandardTypedData else {
+            reply(FlutterError(code: "platform", message: "Operation failed", details: nil))
+            return
+          }
+          PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
+            guard status == .authorized || status == .limited else {
+              DispatchQueue.main.async { reply(false) }
+              return
+            }
+            PHPhotoLibrary.shared().performChanges({
+              PHAssetCreationRequest.forAsset().addResource(with: .photo, data: png.data, options: nil)
+            }) { saved, _ in
+              DispatchQueue.main.async {
+                reply(saved ? true : FlutterError(code: "platform", message: "Operation failed", details: nil))
+              }
+            }
+          }
         case "brightness":
           if call.arguments as? Bool == true {
             if self.savedBrightness == nil { self.savedBrightness = UIScreen.main.brightness }

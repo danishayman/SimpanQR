@@ -31,7 +31,7 @@ void main() {
     expect(find.text('Unlock SimpanQR'), findsOneWidget);
     await tester.tap(find.text('Unlock SimpanQR'));
     await work(tester);
-    expect(find.text('My QR codes'), findsNothing);
+    expect(find.text('My QR'), findsNothing);
   }
 
   testWidgets('a fingerprint unlocks once the prompt has closed', (
@@ -41,7 +41,7 @@ void main() {
     focus(tester, AppLifecycleState.resumed);
     await work(tester);
     expect(find.text('Unlock SimpanQR'), findsNothing);
-    expect(find.text('My QR codes'), findsOneWidget);
+    expect(find.text('My QR'), findsOneWidget);
   });
 
   testWidgets('leaving during the prompt keeps the wallet locked', (
@@ -56,6 +56,6 @@ void main() {
     focus(tester, AppLifecycleState.resumed);
     await work(tester);
     expect(find.text('Unlock SimpanQR'), findsOneWidget);
-    expect(find.text('My QR codes'), findsNothing);
+    expect(find.text('My QR'), findsNothing);
   });
 }

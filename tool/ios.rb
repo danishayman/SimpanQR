@@ -9,5 +9,6 @@ project.save
 plist = Xcodeproj::Plist.read_from_path('Runner/Info.plist')
 plist['NSFaceIDUsageDescription'] = 'Unlock your local QR wallet.'
 plist['NSPhotoLibraryUsageDescription'] = 'Choose an image to scan on this device.'
+plist['NSPhotoLibraryAddUsageDescription'] = 'Save a QR code to your photos when you ask.'
 plist['CFBundleDisplayName'] = 'SimpanQR'
 Xcodeproj::Plist.write_to_path(plist,'Runner/Info.plist')

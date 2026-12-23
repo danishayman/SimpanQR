@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 import 'package:cryptography/cryptography.dart';
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show StringCharacters;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -12,12 +13,37 @@ final _random = Random.secure();
 Uint8List randomBytes(int length) =>
     Uint8List.fromList(List.generate(length, (_) => _random.nextInt(256)));
 
-enum Section {
-  mine('My QR codes'),
-  others('Others');
+/// Where a card is kept: My QR, Others or a category the user made.
+class Section {
+  const Section(this.id, this.title);
 
-  const Section(this.title);
-  final String title;
+  /// A new category. Its id stays the same when it is renamed.
+  Section.named(String title)
+    : this(base64UrlEncode(randomBytes(12)), fit(title.trim(), 96));
+  static const mine = Section('mine', 'My QR');
+  static const others = Section('others', 'Others');
+  static const fixed = [mine, others];
+
+  final String id, title;
+  bool get custom => !fixed.contains(this);
+
+  static Section read(Object? id, Object? title) {
+    for (final s in fixed) {
+      if (s.id == (id ?? 'mine')) return s;
+    }
+    if (id is! String ||
+        !RegExp(r'^[a-zA-Z0-9_-]{16}$').hasMatch(id) ||
+        title is! String ||
+        title.trim().isEmpty ||
+        title.length > 96)
+      throw const FormatException();
+    return Section(id, title);
+  }
+
+  @override
+  bool operator ==(Object other) => other is Section && other.id == id;
+  @override
+  int get hashCode => id.hashCode;
 }
 
 /// Cuts text to what a stored card may hold. Text fields count an emoji as one
@@ -81,7 +107,8 @@ class CardData {
     'group': category,
     'shade': color,
     'star': favorite,
-    'section': section.name,
+    'section': section.id,
+    if (section.custom) 'sectionTitle': section.title,
     'created': created,
     'png': base64Encode(code.png),
     'words': code.words,
@@ -98,7 +125,7 @@ class CardData {
       favorite: m['star'],
       bank: m['bank'] ?? '',
       displayName: m['displayName'] ?? '',
-      section: Section.values.byName(m['section'] ?? 'mine'),
+      section: Section.read(m['section'], m['sectionTitle']),
     );
     if (card.label.trim().isEmpty ||
         card.label.length > 80 ||
@@ -193,6 +220,25 @@ Future<List<CardData>> restore((Uint8List, String) args) async {
   );
 }
 
+/// The picture a card came from, sealed for that card alone.
+Future<Uint8List> _sealPhoto((List<int>, String, Uint8List) args) async {
+  final box = await _algorithm.encrypt(
+    args.$3,
+    secretKey: SecretKey(args.$1),
+    aad: ascii.encode('SQP1${args.$2}'),
+  );
+  return box.concatenation();
+}
+
+Future<Uint8List> _openPhoto((List<int>, String, Uint8List) args) async =>
+    Uint8List.fromList(
+      await _algorithm.decrypt(
+        SecretBox.fromConcatenation(args.$3, nonceLength: 12, macLength: 16),
+        secretKey: SecretKey(args.$1),
+        aad: ascii.encode('SQP1${args.$2}'),
+      ),
+    );
+
 class Vault {
   static const storage = FlutterSecureStorage(
     iOptions: IOSOptions(
@@ -231,7 +277,37 @@ class Vault {
   static Future<List<CardData>> load() async {
     final f = await file();
     if (!await f.exists()) return [];
-    return openVault(await f.readAsBytes(), await key(f));
+    return named(await openVault(await f.readAsBytes(), await key(f)));
+  }
+
+  /// My QR, Others and the user's categories, including ones that only came
+  /// with restored cards.
+  static Future<List<Section>> sections(List<CardData> cards) async {
+    final stored = await storage.read(key: 'sections');
+    return {
+      ...Section.fixed,
+      if (stored != null)
+        for (final m in jsonDecode(stored) as List)
+          Section.read(m['id'], m['title']),
+      for (final c in cards) c.section,
+    }.toList();
+  }
+
+  static Future<void> setSections(List<Section> all) => storage.write(
+    key: 'sections',
+    value: jsonEncode([
+      for (final s in all)
+        if (s.custom) {'id': s.id, 'title': s.title},
+    ]),
+  );
+
+  /// Gives cards the current names of their categories.
+  static Future<List<CardData>> named(List<CardData> cards) async {
+    final all = await sections(cards);
+    return [
+      for (final c in cards)
+        c.update(section: all.firstWhere((s) => s == c.section)),
+    ];
   }
 
   static Future<void> save(List<CardData> cards) async {
@@ -240,5 +316,43 @@ class Vault {
     final pending = File('${f.path}.new');
     await pending.writeAsBytes(bytes, flush: true);
     await pending.rename(f.path);
+    _tidy(f.parent, {for (final c in cards) c.id});
+  }
+
+  /// Photos must not outlive their card. A failure here is retried next save.
+  static void _tidy(Directory folder, Set<String> ids) {
+    try {
+      for (final item in folder.listSync()) {
+        final id = RegExp(
+          r'photo-([a-zA-Z0-9_-]{16})(\.new)?$',
+        ).firstMatch(item.path)?.group(1);
+        if (id != null && !ids.contains(id)) item.deleteSync();
+      }
+    } on FileSystemException {
+      /* The card itself is already saved. */
+    }
+  }
+
+  static File _photo(File wallet, String id) =>
+      File('${wallet.parent.path}/photo-$id');
+
+  /// Keeps the picture a card came from, next to the wallet.
+  static Future<void> savePhoto(String id, Uint8List bytes) async {
+    final wallet = await file();
+    final secret = await (await key(wallet)).extractBytes();
+    final sealed = await compute(_sealPhoto, (secret, id, bytes));
+    final target = _photo(wallet, id);
+    final pending = File('${target.path}.new');
+    await pending.writeAsBytes(sealed, flush: true);
+    await pending.rename(target.path);
+  }
+
+  /// Null for cards added before pictures were kept, or restored elsewhere.
+  static Future<Uint8List?> photo(String id) async {
+    final wallet = await file();
+    final source = _photo(wallet, id);
+    if (!await source.exists()) return null;
+    final secret = await (await key(wallet)).extractBytes();
+    return compute(_openPhoto, (secret, id, await source.readAsBytes()));
   }
 }

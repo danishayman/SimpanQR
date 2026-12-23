@@ -43,6 +43,39 @@ void main() {
     expect(moved?.displayName, 'Aina');
     expect(moved?.label, 'Friend');
   });
+  testWidgets('changing the bank leaves no old bank name in the notes', (
+    tester,
+  ) async {
+    final code = SymbolData(renderGrid(sample('friend')), '', 'friend');
+    CardData? saved;
+    await tester.binding.setSurfaceSize(const Size(390, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder:
+              (ctx) => TextButton(
+                onPressed: () async {
+                  saved = await editor(
+                    ctx,
+                    CardData(code, 'Maybank', '', 1, bank: 'Maybank'),
+                  );
+                },
+                child: const Text('Edit'),
+              ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+    expect(find.text('Maybank'), findsNothing);
+    await tester.tap(find.byTooltip('CIMB'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(saved?.bank, 'CIMB');
+    expect(saved?.label, 'CIMB');
+  });
   testWidgets('adding shows the original image, which can be enlarged', (
     tester,
   ) async {
@@ -79,7 +112,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Unlock SimpanQR'), findsOneWidget);
     expect(find.text('Gallery'), findsNothing);
-    expect(calls, isEmpty);
+    // Asking whether a widget was tapped gives nothing away.
+    expect(calls, everyElement('opened'));
   });
   testWidgets('narrow card at double font size has labeled controls', (
     tester,

@@ -105,8 +105,11 @@ bool calm(BuildContext context) => MediaQuery.disableAnimationsOf(context);
 
 /// A row of choices in one rounded track. Used for sections and themes.
 class Track extends StatelessWidget {
-  const Track(this.children, {super.key});
+  const Track(this.children, {super.key, this.scroll = false});
   final List<Widget> children;
+
+  /// Gives each choice its own width and scrolls, for longer lists.
+  final bool scroll;
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(4),
@@ -114,7 +117,14 @@ class Track extends StatelessWidget {
       color: Theme.of(context).colorScheme.surfaceContainerHighest,
       borderRadius: BorderRadius.circular(28),
     ),
-    child: Row(children: [for (final c in children) Expanded(child: c)]),
+    clipBehavior: scroll ? Clip.antiAlias : Clip.none,
+    child:
+        scroll
+            ? SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(children: children),
+            )
+            : Row(children: [for (final c in children) Expanded(child: c)]),
   );
 }
 
@@ -149,6 +159,41 @@ class Pill extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Scrolls to its child when that becomes the selected one.
+class Reveal extends StatefulWidget {
+  const Reveal(this.selected, this.child, {super.key});
+  final bool selected;
+  final Widget child;
+  @override
+  State<Reveal> createState() => _RevealState();
+}
+
+class _RevealState extends State<Reveal> {
+  void go() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!mounted || !widget.selected) return;
+    final view = Scrollable.maybeOf(context, axis: Axis.horizontal);
+    final box = context.findRenderObject();
+    // Only this row moves, never the page around it.
+    if (view != null && box != null)
+      view.position.ensureVisible(box, alignment: .5);
+  });
+
+  @override
+  void initState() {
+    super.initState();
+    go();
+  }
+
+  @override
+  void didUpdateWidget(Reveal old) {
+    super.didUpdateWidget(old);
+    if (!old.selected) go();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// Three blank cards. Shown while locked or empty, so it carries no user data.

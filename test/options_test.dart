@@ -38,10 +38,7 @@ void main() {
   testWidgets('a screen reader hears which tab is open', (tester) async {
     final handle = tester.ensureSemantics();
     await launch(tester, [entry('One', bank: 'RHB')]);
-    for (final (label, selected) in [
-      ('My QR codes', true),
-      ('Others', false),
-    ]) {
+    for (final (label, selected) in [('My QR', true), ('Others', false)]) {
       expect(
         tester.getSemantics(find.text(label)),
         // Its replacement is missing from the Flutter version CI uses.

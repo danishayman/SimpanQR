@@ -11,7 +11,7 @@ import 'stack_test.dart' show entry, launch, work;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  final label = find.widgetWithText(TextFormField, 'Bank/e-wallet');
+  final label = find.widgetWithText(TextFormField, 'Notes');
   final display = find.widgetWithText(TextFormField, 'Display name');
 
   Future<CardData? Function()> add(
@@ -65,7 +65,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(name(tester), isEmpty);
     await tester.enterText(display, 'Aina');
-    await tester.tap(find.text('My QR codes'));
+    await tester.tap(find.text('My QR'));
     await tester.pumpAndSettle();
     expect(name(tester), 'Danish A');
     await tester.tap(find.text('Others').first);
@@ -84,8 +84,8 @@ void main() {
     final saved = await add(tester);
     expect(
       tester.getSize(find.byType(BankPicker)).height,
-      lessThan(130),
-      reason: 'two rows',
+      lessThan(190),
+      reason: 'three rows',
     );
     await tester.enterText(label, 'Maybank');
     await tester.pumpAndSettle();
@@ -117,7 +117,8 @@ void main() {
       greaterThan(top(find.text('Keep in'))),
     );
     expect(top(find.byType(BankPicker)), lessThan(top(label)));
-    expect(top(others), lessThan(top(label)));
+    expect(top(others), lessThan(top(display)));
+    expect(top(display), lessThan(top(label)));
     await tester.tap(find.byTooltip('CIMB'));
     await tester.tap(others);
     await tester.enterText(label, 'Maybank stall');

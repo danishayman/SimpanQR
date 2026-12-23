@@ -14,6 +14,7 @@ import 'wallet/cards_page.dart';
 import 'wallet/choose.dart';
 import 'wallet/design.dart';
 import 'wallet/marks.dart';
+import 'wallet/sections.dart';
 import 'wallet/stack.dart';
 import 'wallet/theme.dart';
 import 'wallet/welcome.dart';
@@ -55,6 +56,7 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
   ThemeMode mode = ThemeMode.system;
   String? active;
   Section section = Section.mine;
+  List<Section> sections = Section.fixed;
   List<CardData> get inSection =>
       cards.where((c) => c.section == section).toList();
   void switchSection(Section next, {String? focus}) {
@@ -69,11 +71,11 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
 
   Completer<void>? gate;
   BuildContext get page => navigator.currentState!.overlay!.context;
-  void notify(String text) {
+  void notify(String text, {int seconds = 8}) {
     messenger.currentState
       ?..clearSnackBars()
       ..showSnackBar(
-        SnackBar(content: Text(text), duration: const Duration(seconds: 8)),
+        SnackBar(content: Text(text), duration: Duration(seconds: seconds)),
       );
   }
 
@@ -82,8 +84,42 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      unlock(initial: true);
+      unlock(initial: true).then((_) {
+        started = true;
+        follow();
+      });
     });
+  }
+
+  /// The card tapped in a widget, until its code is on screen.
+  String? tapped;
+  Route<void>? shown;
+  bool started = false;
+
+  /// Shows the code that was tapped in a widget, after unlocking if needed.
+  Future<void> follow() async {
+    if (!started || authenticating || !hasWidgets) return;
+    final String? id;
+    try {
+      id = await bridge.invokeMethod<String>('opened');
+    } catch (_) {
+      return;
+    }
+    if (id == null) return;
+    tapped = id;
+    if (locked) {
+      await unlock();
+    } else {
+      reveal();
+    }
+  }
+
+  void reveal() {
+    final card = cards.where((c) => c.id == tapped).firstOrNull;
+    tapped = null;
+    if (card == null) return;
+    switchSection(card.section, focus: card.id);
+    present(card);
   }
 
   @override
@@ -96,6 +132,11 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     setState(() {
       hidden = state != AppLifecycleState.resumed;
+      final left = away;
+      if (!hidden && left != null) {
+        away = null;
+        if (DateTime.now().difference(left) > patience) lock();
+      }
       if (!hidden) {
         returned?.complete();
         returned = null;
@@ -104,10 +145,35 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
               state == AppLifecycleState.hidden) &&
           protected &&
           !authenticating) {
-        locked = true;
-        gate ??= Completer<void>();
+        // Picking a file is part of using the app, unless it takes too long.
+        if (outside) {
+          away ??= DateTime.now();
+        } else {
+          lock();
+        }
       }
     });
+    if (!hidden) follow();
+  }
+
+  /// Set while the system's file screens are open on top of the app.
+  bool outside = false;
+  DateTime? away;
+  static const patience = Duration(minutes: 5);
+  Future<T> outdoors<T>(Future<T> Function() run) async {
+    outside = true;
+    try {
+      return await run();
+    } finally {
+      outside = false;
+    }
+  }
+
+  void lock() {
+    if (!protected) return;
+    locked = true;
+    gate ??= Completer<void>();
+    tapped = null;
   }
 
   Completer<void>? returned;
@@ -153,6 +219,7 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
       if (protected && (initial || !await authenticate())) return;
       if (!ready) {
         cards = await Vault.load();
+        sections = await Vault.sections(cards);
         owner = await Vault.name();
         await refreshWidgets();
         ready = true;
@@ -161,6 +228,7 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
       locked = false;
       gate?.complete();
       gate = null;
+      reveal();
     } catch (_) {
       notify('Unable to open wallet. Check device security and try again.');
     } finally {
@@ -192,7 +260,11 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
 
   Future<void> save(List<CardData> next) async {
     await Vault.save(next);
-    setState(() => cards = next);
+    final all = await Vault.sections(next);
+    setState(() {
+      cards = next;
+      sections = all;
+    });
     await refreshWidgets();
     HapticFeedback.selectionClick();
   }
@@ -218,9 +290,11 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
       ) ??
       false;
   Future<Uint8List?> pick(bool gallery) async {
-    final file = await FilePicker.platform.pickFiles(
-      type: gallery ? FileType.image : FileType.any,
-      compressionQuality: 0,
+    final file = await outdoors(
+      () => FilePicker.platform.pickFiles(
+        type: gallery ? FileType.image : FileType.any,
+        compressionQuality: 0,
+      ),
     );
     if (file == null) return null;
     try {
@@ -322,22 +396,44 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
         fresh: true,
         photo: bytes,
         owner: owner ?? '',
+        sections: sections,
+        onNewSection: newSection,
         duplicate:
             duplicate == null
                 ? null
                 : '${duplicate.label} · ${duplicate.section.title}',
       );
       if (entry != null) {
+        try {
+          await Vault.savePhoto(entry.id, bytes);
+        } catch (_) {
+          notify('The card is saved, but its original image is not.');
+        }
         await save([...cards, entry]);
         switchSection(entry.section, focus: entry.id);
       }
     }
   }
 
-  Future<void> share(CardData c) async {
+  /// The image that leaves the app, checked to still hold the same code.
+  Future<Uint8List> export(CardData c) async {
     final png = await shareImage(c);
     await compute(verify, SymbolData(png, c.code.words, c.code.text));
     await gate?.future;
+    return png;
+  }
+
+  Future<void> saveToGallery(CardData c) async {
+    final png = await export(c);
+    // Older phones ask for permission on top of the app.
+    final saved = await outdoors(() => bridge.invokeMethod<bool>('save', png));
+    // Kept short, because the message covers the buttons.
+    if (saved == true) return notify('Saved to your gallery', seconds: 3);
+    notify('Not saved. Allow photo or storage access in your device settings.');
+  }
+
+  Future<void> share(CardData c) async {
+    final png = await export(c);
     final size = MediaQuery.sizeOf(page);
     final temp = await Directory.systemTemp.createTemp('simpanqr-');
     final file = File('${temp.path}/SimpanQR.png');
@@ -426,11 +522,14 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
         'Replace ${cards.length} entries with ${incoming.length} restored entries?',
         'Replace',
       ))
-        await save(incoming);
+        await save(await Vault.named(incoming));
     } else {
       final data = await compute(backup, (cards, pass));
       await gate?.future;
-      await FilePicker.platform.saveFile(fileName: 'SimpanQR.sqb', bytes: data);
+      await outdoors(
+        () =>
+            FilePicker.platform.saveFile(fileName: 'SimpanQR.sqb', bytes: data),
+      );
     }
   }
 
@@ -503,6 +602,8 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
         await transfer(true);
       case 'Display name':
         await changeName();
+      case 'Categories':
+        await manageSections();
       case 'Reorder':
         await reorder();
       case 'Gallery':
@@ -511,6 +612,61 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
         await addImage(false);
     }
   }
+
+  Future<Section?> newSection() async {
+    final title = await askSection(page, sections);
+    if (title == null) return null;
+    final made = Section.named(title);
+    final all = [...sections, made];
+    await Vault.setSections(all);
+    setState(() => sections = all);
+    return made;
+  }
+
+  Future<void> renameSection(Section old) async {
+    final title = await askSection(page, sections, current: old);
+    if (title == null || title == old.title) return;
+    final next = Section(old.id, title);
+    await Vault.setSections([for (final s in sections) s == old ? next : s]);
+    await save([
+      for (final c in cards) c.section == old ? c.update(section: next) : c,
+    ]);
+    if (section == old) setState(() => section = next);
+  }
+
+  Future<void> deleteSection(Section old) async {
+    final count = cards.where((c) => c.section == old).length;
+    if (!await confirm(
+      'Delete ${old.title}?',
+      count == 0
+          ? 'It has no cards.'
+          : 'Its ${count == 1 ? 'card moves' : '$count cards move'} to Others.',
+      'Delete',
+    ))
+      return;
+    await save([
+      for (final c in cards)
+        c.section == old ? c.update(section: Section.others) : c,
+    ]);
+    final all = [...sections]..remove(old);
+    await Vault.setSections(all);
+    setState(() => sections = all);
+    if (section == old) switchSection(Section.mine);
+  }
+
+  Future<void> manageSections() => Navigator.push<void>(
+    page,
+    MaterialPageRoute(
+      builder:
+          (_) => SectionsPage(
+            sections: () => sections,
+            count: (s) => cards.where((c) => c.section == s).length,
+            onAdd: newSection,
+            onRename: renameSection,
+            onDelete: deleteSection,
+          ),
+    ),
+  );
 
   Future<void> setName(String name) async {
     await Vault.setName(name);
@@ -531,7 +687,7 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
               textCapitalization: TextCapitalization.words,
               decoration: const InputDecoration(
                 helperText:
-                    'Fills in new cards under My QR codes. Existing cards stay the same.',
+                    'Fills in new cards under My QR. Existing cards stay the same.',
               ),
               onChanged: (s) => name = s,
             ),
@@ -558,9 +714,19 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
 
   Future<void> edit(CardData current) async {
     var remove = false;
+    Uint8List? photo;
+    try {
+      photo = await Vault.photo(current.id);
+    } catch (_) {
+      notify('Could not open the original image.');
+    }
+    await gate?.future;
     final edited = await editor(
       page,
       current,
+      photo: photo,
+      sections: sections,
+      onNewSection: newSection,
       onDelete:
           () async =>
               remove = await confirm(
@@ -699,6 +865,12 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
         protected ? Icons.lock_open_outlined : Icons.fingerprint,
         protected ? 'Disable lock' : 'Enable lock',
       ),
+      row(
+        ctx,
+        Icons.label_outline_rounded,
+        'Categories',
+        note: 'Add, rename or delete',
+      ),
       row(ctx, Icons.swap_vert, 'Reorder', enabled: inSection.length > 1),
       row(ctx, Icons.save_alt, 'Back up'),
       row(ctx, Icons.settings_backup_restore, 'Restore'),
@@ -710,36 +882,38 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
     child: Row(
       children: [
         Expanded(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
             child: Row(
               children: [
-                for (final option in Section.values)
-                  MergeSemantics(
-                    child: Semantics(
-                      selected: option == section,
-                      child: TextButton(
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          foregroundColor: Theme.of(context)
-                              .colorScheme
-                              .onSurface
-                              .withValues(alpha: option == section ? 1 : .72),
-                          textStyle: TextStyle(
-                            fontSize: 22,
-                            letterSpacing: -.4,
-                            fontWeight:
-                                option == section
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
+                for (final option in sections)
+                  Reveal(
+                    option == section,
+                    MergeSemantics(
+                      child: Semantics(
+                        selected: option == section,
+                        child: TextButton(
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            foregroundColor: Theme.of(context)
+                                .colorScheme
+                                .onSurface
+                                .withValues(alpha: option == section ? 1 : .72),
+                            textStyle: TextStyle(
+                              fontSize: 22,
+                              letterSpacing: -.4,
+                              fontWeight:
+                                  option == section
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                            ),
                           ),
+                          onPressed:
+                              option == section
+                                  ? () {}
+                                  : () => switchSection(option),
+                          child: Text(option.title),
                         ),
-                        onPressed:
-                            option == section
-                                ? () {}
-                                : () => switchSection(option),
-                        child: Text(option.title),
                       ),
                     ),
                   ),
@@ -776,6 +950,8 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
                   ? 'No matching codes'
                   : section == Section.others
                   ? 'Who do you pay often?'
+                  : section.custom
+                  ? 'Nothing in ${section.title} yet'
                   : 'Your first QR goes here',
               textAlign: TextAlign.center,
               style: const TextStyle(
@@ -795,6 +971,8 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
               Text(
                 section == Section.others
                     ? 'Add their QR below and label it with their name. Star frequent contacts to find them quickly.'
+                    : section.custom
+                    ? 'Add a QR code below, or move a card here from its Edit screen.'
                     : 'Add a PNG or JPEG from your photos or files. Your wallet stays on this device.',
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 16, height: 1.45),
@@ -986,12 +1164,20 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
     );
   }
 
-  void present(CardData c) => Navigator.push(
-    page,
-    MaterialPageRoute(
-      builder: (_) => Presentation(c, onShare: () => task(() => share(c))),
-    ),
-  );
+  void present(CardData c) {
+    final old = shown;
+    final next =
+        shown = MaterialPageRoute<void>(
+          builder:
+              (_) => Presentation(
+                c,
+                onShare: () => task(() => share(c)),
+                onSave: () => task(() => saveToGallery(c)),
+              ),
+        );
+    navigator.currentState!.push(next);
+    if (old != null && old.isActive) navigator.currentState!.removeRoute(old);
+  }
 
   Widget cover() => Material(
     child: SafeArea(

@@ -75,20 +75,16 @@ def vector(items, single=None):
 
 
 def preview(wide):
-    """The widget picker's picture: a sample card with two more behind it."""
+    """The widget picker's picture: a sample card with the next one below it."""
     w, h = (220, 110) if wide else (200, 210)
-    out = [(box(20, 2, w - 40, h - 20, 12), PINK), (box(11, 10, w - 22, h - 26, 13), YELLOW),
-           (box(2, 18, w - 4, h - 20, 14), BLUE)]
-    size = h - 36 if wide else h - 62
-    x, y = (12, 26) if wide else ((w - size) / 2, 30)
-    out += [(box(x, y, size, size, 6), PINK), (box(x + 4, y + 4, size - 8, size - 8, 4), WHITE)]
-    f = (size - 20) / 39
-    out += [(path('box', (x + 10 + (a - 34.5) * f, y + 10 + (b - 23.5) * f, i * f, j * f, r * f)), c)
+    foot = h - 18
+    size = foot - 20 if wide else foot - 54
+    x, y = (10, 10) if wide else ((w - size) / 2, 34)
+    out = [(box(0, 0, w, foot, 14), BLUE), (box(0, foot + 5, w, 40, 14), YELLOW), (box(x, y, size, size, 5), WHITE)]
+    f = (size - 12) / 39
+    out += [(path('box', (x + 6 + (a - 34.5) * f, y + 6 + (b - 23.5) * f, i * f, j * f, r * f)), c)
             for _, (a, b, i, j, r), c in shapes()[1:]]
-    if wide:
-        out += [(box(106, 48, 92, 12, 6), WHITE), (box(106, 70, 60, 9, 4.5), YELLOW)]
-    else:
-        out += [(box(w / 2 - 40, h - 22, 80, 9, 4.5), YELLOW)]
+    out += [(box(108, 40, 86, 12, 6) if wide else box(w / 2 - 44, 12, 88, 12, 6), WHITE)]
     body = '\n'.join(f'<path android:fillColor="{c}" android:pathData="{d}"/>' for d, c in out)
     return ('<vector xmlns:android="http://schemas.android.com/apk/res/android" '
             f'android:width="{w}dp" android:height="{h}dp" android:viewportWidth="{w}" android:viewportHeight="{h}">\n'

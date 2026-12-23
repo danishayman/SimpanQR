@@ -19,6 +19,7 @@ class ChooseApp extends StatefulWidget {
 class _ChooseAppState extends State<ChooseApp> with WidgetsBindingObserver {
   ThemeMode mode = ThemeMode.system;
   List<CardData>? cards;
+  List<Section> sections = Section.fixed;
   int id = 0;
   Choice? choice;
   bool failed = false, verifying = false, saving = false;
@@ -69,7 +70,9 @@ class _ChooseAppState extends State<ChooseApp> with WidgetsBindingObserver {
       id = current!['id'] as int;
       final before = current['choice'] as String?;
       if (before != null) choice = Choice.read(before);
-      cards = await Vault.load();
+      final all = await Vault.load();
+      sections = await Vault.sections(all);
+      cards = all;
     } catch (_) {
       failed = true;
     }
@@ -121,6 +124,7 @@ class _ChooseAppState extends State<ChooseApp> with WidgetsBindingObserver {
                     alignment: Alignment.bottomCenter,
                     child: ChooseSheet(
                       cards: cards,
+                      sections: sections,
                       choice: choice,
                       failed: failed,
                       onChanged: (next) => setState(() => choice = next),
@@ -145,11 +149,13 @@ class ChooseSheet extends StatelessWidget {
     required this.onDone,
     required this.onRetry,
     required this.onClose,
+    this.sections = Section.fixed,
     this.failed = false,
   });
 
   /// Null when the wallet could not be opened.
   final List<CardData>? cards;
+  final List<Section> sections;
   final Choice? choice;
   final bool failed;
   final ValueChanged<Choice> onChanged;
@@ -240,16 +246,16 @@ class ChooseSheet extends StatelessWidget {
                         'Favorites',
                         const Choice.favorites(),
                       ),
-                      group(
-                        Icons.qr_code_2_rounded,
-                        Section.mine.title,
-                        const Choice.of(Section.mine),
-                      ),
-                      group(
-                        Icons.people_outline_rounded,
-                        Section.others.title,
-                        const Choice.of(Section.others),
-                      ),
+                      for (final s in sections)
+                        group(
+                          s == Section.mine
+                              ? Icons.qr_code_2_rounded
+                              : s == Section.others
+                              ? Icons.people_outline_rounded
+                              : Icons.label_outline_rounded,
+                          s.title,
+                          Choice.of(s),
+                        ),
                       const Padding(
                         padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
                         child: Text('Or pick QR codes', style: heading),
