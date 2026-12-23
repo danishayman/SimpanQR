@@ -94,6 +94,64 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Others can be renamed, deleted and added again', (tester) async {
+    await launch(tester, [entry('One'), entry('Two', section: Section.others)]);
+    Future<void> press(Finder f) async {
+      await tester.tap(f);
+      await tester.pump();
+      await work(tester);
+    }
+
+    Future<List<String>> titles() async =>
+        (await tester.runAsync(
+          () async => [
+            for (final s in await Vault.sections(await Vault.load())) s.title,
+          ],
+        ))!;
+
+    await press(find.byTooltip('Wallet settings'));
+    await tester.ensureVisible(find.text('Categories'));
+    await press(find.text('Categories'));
+    expect(find.byTooltip('Rename My QR'), findsNothing);
+    expect(find.byTooltip('Delete My QR'), findsNothing);
+    await press(find.byTooltip('Rename Others'));
+    await tester.enterText(find.byType(TextFormField), 'Friends');
+    await press(find.text('Save'));
+    expect(await titles(), ['My QR', 'Friends']);
+
+    await press(find.byTooltip('Delete Friends'));
+    expect(find.text('Its card moves to My QR.'), findsOneWidget);
+    await press(find.text('Delete'));
+    expect(await titles(), ['My QR']);
+    final cards = (await tester.runAsync(Vault.load))!;
+    expect(cards.map((c) => c.section), [Section.mine, Section.mine]);
+
+    await press(find.text('New category'));
+    await tester.enterText(find.byType(TextFormField), 'Others');
+    await press(find.text('Add'));
+    expect(await titles(), ['My QR', 'Others']);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a wallet from 1.6.0 keeps Others and its categories', (
+    tester,
+  ) async {
+    final work = Section.named('Work');
+    await launch(tester, [entry('One')]);
+    await tester.runAsync(() async {
+      await Vault.storage.write(
+        key: 'sections',
+        value: '[{"id":"${work.id}","title":"Work"}]',
+      );
+      expect(await Vault.sections([]), [Section.mine, Section.others, work]);
+      // A renamed Others keeps its name in a backup.
+      final friends = entry('A', section: const Section('others', 'Friends'));
+      final key = SecretKey(randomBytes(32));
+      final copy = await openVault(await seal([friends], key), key);
+      expect((await Vault.named(copy)).single.section.title, 'Friends');
+    });
+  });
+
   testWidgets('many categories scroll instead of shrinking', (tester) async {
     final many = [
       for (final n in ['Family', 'Work', 'Shops', 'Friends']) Section.named(n),

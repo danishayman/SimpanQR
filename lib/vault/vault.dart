@@ -13,7 +13,8 @@ final _random = Random.secure();
 Uint8List randomBytes(int length) =>
     Uint8List.fromList(List.generate(length, (_) => _random.nextInt(256)));
 
-/// Where a card is kept: My QR, Others or a category the user made.
+/// Where a card is kept: My QR, Others or a category the user made. Only My QR
+/// always stays.
 class Section {
   const Section(this.id, this.title);
 
@@ -25,14 +26,17 @@ class Section {
   static const fixed = [mine, others];
 
   final String id, title;
-  bool get custom => !fixed.contains(this);
+  bool get custom => this != mine;
+
+  /// Others, unless the user gave it another meaning.
+  bool get people => this == others && title == others.title;
 
   static Section read(Object? id, Object? title) {
-    for (final s in fixed) {
-      if (s.id == (id ?? 'mine')) return s;
-    }
+    if (id == null || id == mine.id) return mine;
+    // Versions before 1.6.1 stored no name for Others.
+    if (id == others.id && title == null) return others;
     if (id is! String ||
-        !RegExp(r'^[a-zA-Z0-9_-]{16}$').hasMatch(id) ||
+        id != others.id && !RegExp(r'^[a-zA-Z0-9_-]{16}$').hasMatch(id) ||
         title is! String ||
         title.trim().isEmpty ||
         title.length > 96)
@@ -284,21 +288,31 @@ class Vault {
   /// with restored cards.
   static Future<List<Section>> sections(List<CardData> cards) async {
     final stored = await storage.read(key: 'sections');
+    final data = stored == null ? null : jsonDecode(stored);
     return {
-      ...Section.fixed,
-      if (stored != null)
-        for (final m in jsonDecode(stored) as List)
-          Section.read(m['id'], m['title']),
+      Section.mine,
+      // A plain list is from 1.6.0, where Others could not be changed. A name
+      // that came with a restored card is kept.
+      if (data is! Map)
+        cards
+                .map((c) => c.section)
+                .where((s) => s == Section.others)
+                .firstOrNull ??
+            Section.others,
+      for (final m in (data is Map ? data['all'] : data ?? const []) as List)
+        Section.read(m['id'], m['title']),
       for (final c in cards) c.section,
     }.toList();
   }
 
   static Future<void> setSections(List<Section> all) => storage.write(
     key: 'sections',
-    value: jsonEncode([
-      for (final s in all)
-        if (s.custom) {'id': s.id, 'title': s.title},
-    ]),
+    value: jsonEncode({
+      'all': [
+        for (final s in all)
+          if (s.custom) {'id': s.id, 'title': s.title},
+      ],
+    }),
   );
 
   /// Gives cards the current names of their categories.

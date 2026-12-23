@@ -616,7 +616,11 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
   Future<Section?> newSection() async {
     final title = await askSection(page, sections);
     if (title == null) return null;
-    final made = Section.named(title);
+    // Adding Others again brings back the one that was deleted.
+    final again =
+        title.toLowerCase() == 'others' && !sections.contains(Section.others);
+    final made =
+        again ? Section(Section.others.id, title) : Section.named(title);
     final all = [...sections, made];
     await Vault.setSections(all);
     setState(() => sections = all);
@@ -636,17 +640,20 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
 
   Future<void> deleteSection(Section old) async {
     final count = cards.where((c) => c.section == old).length;
+    final target = sections.firstWhere(
+      (s) => s == Section.others && s != old,
+      orElse: () => Section.mine,
+    );
     if (!await confirm(
       'Delete ${old.title}?',
       count == 0
           ? 'It has no cards.'
-          : 'Its ${count == 1 ? 'card moves' : '$count cards move'} to Others.',
+          : 'Its ${count == 1 ? 'card moves' : '$count cards move'} to ${target.title}.',
       'Delete',
     ))
       return;
     await save([
-      for (final c in cards)
-        c.section == old ? c.update(section: Section.others) : c,
+      for (final c in cards) c.section == old ? c.update(section: target) : c,
     ]);
     final all = [...sections]..remove(old);
     await Vault.setSections(all);
@@ -948,7 +955,7 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
             Text(
               filtered
                   ? 'No matching codes'
-                  : section == Section.others
+                  : section.people
                   ? 'Who do you pay often?'
                   : section.custom
                   ? 'Nothing in ${section.title} yet'
@@ -969,7 +976,7 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
               )
             else ...[
               Text(
-                section == Section.others
+                section.people
                     ? 'Add their QR below and label it with their name. Star frequent contacts to find them quickly.'
                     : section.custom
                     ? 'Add a QR code below, or move a card here from its Edit screen.'

@@ -81,7 +81,7 @@ class _CardsPageState extends State<CardsPage> {
                       hintText:
                           widget.section == Section.mine
                               ? 'Search my codes'
-                              : widget.section == Section.others
+                              : widget.section.people
                               ? 'Search people'
                               : 'Search ${widget.section.title}',
                       filled: true,

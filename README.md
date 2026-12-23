@@ -12,7 +12,7 @@ When adding or editing a card, tap one of the common banks, **See all** to searc
 
 ## Using the wallet
 
-- **My QR** holds your personal cards. **Others** keeps codes for people you pay often. Add your own with **New category** when adding or editing a card, or in **Wallet settings → Categories**, where you can also rename and delete them. Deleting one moves its cards to Others. Choose the category before importing, use a name as the note and star frequent contacts. Search, favorites and manual reordering stay within the current category.
+- **My QR** holds your personal cards. **Others** keeps codes for people you pay often. Add your own with **New category** when adding or editing a card, or in **Wallet settings → Categories**, where you can also rename and delete them, including Others. Deleting one moves its cards to Others, or to My QR if Others is gone. Choose the category before importing, use a name as the note and star frequent contacts. Search, favorites and manual reordering stay within the current category.
 - Use **Edit** to move or delete a card. All categories share one encrypted wallet, one app lock and one backup. Older wallets and exports open under My QR.
 
 - Tap **+**, then choose **Gallery** or **Files** and pick a local PNG or JPEG. For multiple distinct codes, select each one you want. Under **Keep in**, choose a section, then pick the bank or **Others**. Check the original image, and add a label or display name if you want them. The original image is kept on this device, so you can check it later from **Edit**. Cards added before version 1.6.0 have none. To read the decoded content later, edit the card and open **Decoded preview**. A duplicate warning lets you cancel or keep a separate copy.
