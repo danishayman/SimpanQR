@@ -1004,38 +1004,39 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
 
   void clearFilters() => setState(() => stars = false);
 
+  /// Add stays in the middle, with equal buttons on both sides.
   Widget actions(BuildContext context, CardData current) {
-    final style = IconButton.styleFrom(
-      fixedSize: const Size.square(56),
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      foregroundColor: Theme.of(context).colorScheme.onSurface,
+    final scheme = Theme.of(context).colorScheme;
+    Widget side(String text, IconData icon, VoidCallback run) => Expanded(
+      child: FilledButton.icon(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(48, 56),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          backgroundColor: scheme.surface,
+          foregroundColor: scheme.onSurface,
+        ),
+        onPressed: run,
+        icon: Icon(icon),
+        label: FittedBox(fit: BoxFit.scaleDown, child: Text(text)),
+      ),
     );
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
       child: Row(
+        spacing: 12,
         children: [
-          Expanded(
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(minimumSize: const Size(64, 56)),
-              onPressed: () => task(() => share(current)),
-              icon: const Icon(Icons.ios_share),
-              label: const Text('Share PNG', maxLines: 1),
-            ),
-          ),
-          const SizedBox(width: 10),
-          IconButton(
-            tooltip: 'Edit',
-            style: style,
-            onPressed: () => task(() => edit(current)),
-            icon: const Icon(Icons.edit_outlined),
-          ),
-          const SizedBox(width: 10),
+          side('Share', Icons.ios_share, () => task(() => share(current))),
           IconButton(
             tooltip: 'Add a QR code',
-            style: style,
+            style: IconButton.styleFrom(
+              fixedSize: const Size.square(64),
+              backgroundColor: scheme.primary,
+              foregroundColor: scheme.onPrimary,
+            ),
             onPressed: addSheet,
-            icon: const Icon(Icons.add),
+            icon: const Icon(Icons.add, size: 30),
           ),
+          side('Edit', Icons.edit_outlined, () => task(() => edit(current))),
         ],
       ),
     );

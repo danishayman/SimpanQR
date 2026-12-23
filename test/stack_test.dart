@@ -163,7 +163,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('3 of 3'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Edit'));
+    await tester.tap(find.text('Edit'));
     await tester.pump();
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 200)),
@@ -189,6 +189,11 @@ void main() {
     tester,
   ) async {
     await launch(tester, [entry('Mine')]);
+    double middle(Finder f) => tester.getCenter(f).dx;
+    final add = middle(find.byTooltip('Add a QR code'));
+    expect(add, tester.getCenter(find.byType(Scaffold)).dx);
+    expect(middle(find.text('Share')), lessThan(add));
+    expect(middle(find.text('Edit')), greaterThan(add));
     await tester.tap(find.text('Others'));
     await tester.pumpAndSettle();
     expect(find.text('Who do you pay often?'), findsOneWidget);

@@ -60,7 +60,7 @@ void main() {
     }
 
     // While editing, the new category is chosen at once.
-    await press(find.byTooltip('Edit'));
+    await press(find.text('Edit'));
     await press(find.text('New category'));
     await tester.enterText(find.byType(TextFormField).last, 'others');
     await press(find.text('Add'));

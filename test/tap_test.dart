@@ -104,7 +104,7 @@ void main() {
       await expectLater(Vault.photo(two.id), throwsA(anything));
       await File('$path/photo-${two.id}').delete();
     });
-    await tester.tap(find.byTooltip('Edit'));
+    await tester.tap(find.text('Edit'));
     await tester.pump();
     await work(tester);
     expect(find.byType(SourcePhoto), findsOneWidget);
