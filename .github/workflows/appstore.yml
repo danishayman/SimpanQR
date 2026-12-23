@@ -1,0 +1,61 @@
+# Builds, signs and uploads the iPhone and iPad app to App Store Connect, where
+# it shows up in TestFlight. It never submits the app for review.
+name: Upload to TestFlight
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: appstore
+jobs:
+  upload:
+    if: github.ref == 'refs/heads/main' && github.repository == 'danishayman/SimpanQR'
+    # Has the iOS 26 SDK, which Apple requires.
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      TEAM: ${{ secrets.APPLE_TEAM_ID }}
+      KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+    steps:
+      - name: Check the Apple secrets
+        run: |
+          : "${TEAM:?Add the APPLE_TEAM_ID secret}" "${KEY_ID:?Add the ASC_KEY_ID secret}" "${ISSUER:?Add the ASC_ISSUER_ID secret}"
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.35.7'
+          cache: true
+      - run: bash tool/setup.sh
+      - run: flutter test
+      - run: flutter build ios --release --no-codesign
+      - name: Archive
+        run: |
+          xcodebuild -version
+          xcodebuild archive -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO -quiet
+          app="$RUNNER_TEMP/Runner.xcarchive/Products/Applications/Runner.app"
+          test -f "$app/PrivacyInfo.xcprivacy"
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")" = my.simpan.simpanqr
+      - name: Sign and upload
+        env:
+          KEY: ${{ secrets.ASC_KEY }}
+        run: |
+          : "${KEY:?Add the ASC_KEY secret}"
+          trap 'rm -f "$RUNNER_TEMP/key.p8"' EXIT
+          (umask 077; printf '%s\n' "$KEY" > "$RUNNER_TEMP/key.p8")
+          cat > "$RUNNER_TEMP/export.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+          <key>method</key><string>app-store-connect</string>
+          <key>destination</key><string>upload</string>
+          <key>signingStyle</key><string>automatic</string>
+          <key>teamID</key><string>$TEAM</string>
+          <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
+            -exportPath "$RUNNER_TEMP/export" -exportOptionsPlist "$RUNNER_TEMP/export.plist" \
+            -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/key.p8" \
+            -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER"

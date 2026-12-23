@@ -1,7 +1,7 @@
 name: Mobile
 on:
   push:
-    paths-ignore: ['tool/offline.py', '.github/workflows/retest.yml', '**.md', '.github/workflows/release.yml']
+    paths-ignore: ['docs/**', 'store/**', 'tool/offline.py', '.github/workflows/retest.yml', '**.md', '.github/workflows/release.yml', '.github/workflows/appstore.yml']
   pull_request:
   workflow_dispatch:
 permissions:
@@ -43,13 +43,18 @@ jobs:
         if: runner.os == 'Linux'
       - run: flutter build apk --release
         if: runner.os == 'Linux'
+      # Google Play takes an app bundle instead of an APK.
+      - run: flutter build appbundle --release
+        if: runner.os == 'Linux'
       # Pull requests, other branches and forks keep the development key.
       - name: Sign with the release key
         if: runner.os == 'Linux' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.repository == 'danishayman/SimpanQR'
         env:
           SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
           SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
-        run: bash tool/sign.sh build/app/outputs/flutter-apk/app-release.apk
+        run: |
+          bash tool/sign.sh build/app/outputs/flutter-apk/app-release.apk
+          bash tool/sign.sh build/app/outputs/bundle/release/app-release.aab
       - name: Verify Android release permissions
         if: runner.os == 'Linux'
         run: |
@@ -57,6 +62,9 @@ jobs:
           aapt=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)
           "$aapt" dump permissions "$apk" | tee permissions.txt
           if grep -q 'android.permission.INTERNET' permissions.txt; then exit 1; fi
+          # Google Play refuses new apps and updates below this.
+          target=$("$aapt" dump badging "$apk" | sed -n "s/^targetSdkVersion:'\([0-9]*\)'.*/\1/p")
+          test "$target" -ge 36
           sha256sum "$apk"
       - run: flutter build ios --release --no-codesign
         if: runner.os == 'macOS'
@@ -65,6 +73,12 @@ jobs:
         with:
           name: SimpanQR
           path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: success() && runner.os == 'Linux' && github.ref == 'refs/heads/main'
+        with:
+          name: SimpanQR-Play
+          path: build/app/outputs/bundle/release/app-release.aab
           if-no-files-found: error
   offline:
     needs: mobile
