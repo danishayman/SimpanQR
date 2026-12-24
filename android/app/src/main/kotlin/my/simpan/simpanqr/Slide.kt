@@ -156,23 +156,27 @@ internal class Slide(private val c: Context, private val cards: List<Face>, priv
         } else {
             val total = count.draw(w / 2f,1,false)
             val room = w - 2 * dp(20) - (total?.let { it.width + dp(12) } ?: 0f)
-            val rows = listOf(notes,name).mapNotNull { it.draw(room,1,false) }
-            val text = rows.sumOf { it.height }.toFloat()
-            val foot = maxOf(text,total?.height?.toFloat() ?: 0f)
+            val label = notes.draw(room,1,false)
+            val foot = maxOf(label?.height ?: 0,total?.height ?: 0).toFloat()
             val from = edge + if (mark == null) 0f else dp(46)
             val until = h - edge - if (foot == 0f) 0f else foot + dp(8)
             if (mark != null) picture(mark,edge,edge,w - 2 * edge,dp(34))
-            val side = minOf(w - 2 * edge,until - from)
-            code(face,(w - side) / 2,from + (until - from - side) / 2,side)
+            // As in the app, the name is on the white panel under the code. The quiet zone keeps them apart.
+            val owner = Line(face.name,14,true,NIGHT)
+            val strip = owner.draw(w - 2 * edge,1,false)?.let { it.height + dp(10) } ?: 0f
+            val side = minOf(w - 2 * edge,until - from - strip)
+            val x = (w - side) / 2
+            val y = from + (until - from - side - strip) / 2
+            code(face,x,y,side,strip)
+            owner.draw(side - dp(16),1,false)?.let { stamp(it,(w - it.width) / 2f,y + side) }
             val line = h - edge - foot / 2
-            var y = line - text / 2
-            for (row in rows) { stamp(row,dp(20),y); y += row.height }
+            label?.let { stamp(it,dp(20),line - it.height / 2f) }
             total?.let { stamp(it,w - dp(20) - it.width,line - it.height / 2f) }
         }
     }
 
-    /** The QR on a white panel. Whole pixels per module keep it sharp. */
-    private fun code(face: Face, x: Float, y: Float, side: Float) {
+    /** The QR on a white panel, with room for a name below it. Whole pixels per module keep it sharp. */
+    private fun code(face: Face, x: Float, y: Float, side: Float, strip: Float = 0f) {
         val qr = modules(face.png)
         if (qr.width > 200) { whole = false; return }
         val dots = IntArray(qr.width * qr.width)
@@ -181,7 +185,7 @@ internal class Slide(private val c: Context, private val cards: List<Face>, priv
         val image = Bitmap.createBitmap(dots,qr.width,qr.width,Bitmap.Config.ARGB_8888)
         color(Color.WHITE)
         // The corners cut into the quiet zone only.
-        out.drawRoundRect(x,y,x + side,y + side,side * .055f,side * .055f)
+        out.drawRoundRect(x,y,x + side,y + side + strip,side * .055f,side * .055f)
         val pitch = maxOf(1f,(side / qr.width).toInt().toFloat())
         // The quiet zone is already white, and leaving it out keeps the corners round.
         val rim = 2

@@ -37,7 +37,10 @@ CardData entry(
 /// Opens the real app over a real encrypted vault in a temporary folder.
 Future<void> launch(WidgetTester tester, List<CardData> cards) async {
   await tester.binding.setSurfaceSize(const Size(390, 844));
-  FlutterSecureStorage.setMockInitialValues({'welcomed': 'yes'});
+  FlutterSecureStorage.setMockInitialValues({
+    'mended': 'yes',
+    'welcomed': 'yes',
+  });
   final folder = Directory.systemTemp.createTempSync('simpanqr-test-');
   final bus = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   bus.setMockMethodCallHandler(

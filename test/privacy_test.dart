@@ -102,7 +102,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
   testWidgets('locked startup never asks for wallet data', (tester) async {
-    FlutterSecureStorage.setMockInitialValues({'lock': 'yes'});
+    FlutterSecureStorage.setMockInitialValues({'mended': 'yes', 'lock': 'yes'});
     final calls = <String>[];
     bus.setMockMethodCallHandler(bridge, (call) async {
       calls.add(call.method);

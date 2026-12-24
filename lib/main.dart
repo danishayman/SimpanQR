@@ -848,13 +848,13 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
   }
 
   Future<void> browse() async {
-    final id = await Navigator.push<String>(
+    final card = await Navigator.push<CardData>(
       page,
       MaterialPageRoute(
         builder:
             (_) => CardsPage(
-              section: section,
-              cards: () => inSection,
+              sections: sections,
+              cards: () => cards,
               sort: sort,
               stars: stars,
               onFilter:
@@ -866,7 +866,12 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
             ),
       ),
     );
-    if (id != null) setState(() => active = id);
+    if (card == null) return;
+    if (card.section == section) {
+      setState(() => active = card.id);
+    } else {
+      switchSection(card.section, focus: card.id);
+    }
   }
 
   Future<void> sheet(String title, List<Widget> Function(BuildContext) rows) =>
@@ -1031,7 +1036,7 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
             ),
           ),
         ),
-        if (inSection.isNotEmpty)
+        if (cards.isNotEmpty)
           IconButton(
             tooltip: 'Search all cards',
             onPressed: browse,
