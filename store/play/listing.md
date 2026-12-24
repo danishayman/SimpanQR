@@ -10,7 +10,7 @@ Graphics in this folder: `icon-512.png`, `feature-1024x500.png` and `phone/`.
 
 **App name** (30 max)
 
-    SimpanQR: Offline QR Wallet
+    SimpanQR
 
 **Short description** (80 max)
 
@@ -52,7 +52,7 @@ The app itself is in English, and the description says so.
 
 **App name**
 
-    SimpanQR: Dompet QR Offline
+    SimpanQR
 
 **Short description**
 
