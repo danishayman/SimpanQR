@@ -4,6 +4,7 @@ import 'package:local_auth/local_auth.dart';
 import '../vault/vault.dart';
 import 'banks.dart';
 import 'marks.dart';
+import 'premium.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -22,7 +23,11 @@ class _ChooseAppState extends State<ChooseApp> with WidgetsBindingObserver {
   List<Section> sections = Section.fixed;
   int id = 0;
   Choice? choice;
-  bool failed = false, verifying = false, saving = false;
+  bool failed = false,
+      verifying = false,
+      saving = false,
+      premium = false,
+      taken = false;
 
   @override
   void initState() {
@@ -70,6 +75,11 @@ class _ChooseAppState extends State<ChooseApp> with WidgetsBindingObserver {
       id = current!['id'] as int;
       final before = current['choice'] as String?;
       if (before != null) choice = Choice.read(before);
+      premium = await Premium.stored();
+      if (!premium && before == null) {
+        final placed = await bridge.invokeMapMethod<int, String>('widgets');
+        taken = placed!.keys.any((other) => other != id);
+      }
       final all = await Vault.load();
       sections = await Vault.sections(all);
       cards = all;
@@ -127,6 +137,9 @@ class _ChooseAppState extends State<ChooseApp> with WidgetsBindingObserver {
                       sections: sections,
                       choice: choice,
                       failed: failed,
+                      premium: premium,
+                      taken: taken,
+                      onPremium: () => chooser.invokeMethod<void>('premium'),
                       onChanged: (next) => setState(() => choice = next),
                       onDone: saving ? null : save,
                       onRetry: load,
@@ -151,6 +164,9 @@ class ChooseSheet extends StatelessWidget {
     required this.onClose,
     this.sections = Section.fixed,
     this.failed = false,
+    this.premium = true,
+    this.taken = false,
+    this.onPremium,
   });
 
   /// Null when the wallet could not be opened.
@@ -158,6 +174,11 @@ class ChooseSheet extends StatelessWidget {
   final List<Section> sections;
   final Choice? choice;
   final bool failed;
+
+  /// The free version has one widget, which shows one code. [taken] means that
+  /// this would be a second one.
+  final bool premium, taken;
+  final VoidCallback? onPremium;
   final ValueChanged<Choice> onChanged;
   final VoidCallback? onDone;
   final VoidCallback onRetry, onClose;
@@ -165,8 +186,11 @@ class ChooseSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final all = cards ?? const <CardData>[];
-    final picked = choice?.ids ?? const <String>{};
-    final ready = choice != null && choice!.from(all).isNotEmpty;
+    // A choice made with Premium has to be narrowed down to one code.
+    final now = premium || choice?.ids.length == 1 ? choice : null;
+    final picked = now?.ids ?? const <String>{};
+    final ready = now != null && now.from(all).isNotEmpty;
+    final full = !failed && all.isNotEmpty && taken;
     final quiet = Theme.of(context).colorScheme.onSurfaceVariant;
     const heading = TextStyle(fontSize: 15, fontWeight: FontWeight.w700);
 
@@ -212,17 +236,19 @@ class ChooseSheet extends StatelessWidget {
                   shrinkWrap: true,
                   padding: const EdgeInsets.fromLTRB(8, 24, 8, 0),
                   children: [
-                    const Padding(
-                      padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                       child: Text(
-                        'What should this widget show?',
-                        style: TextStyle(
+                        full
+                            ? 'You already have a widget'
+                            : 'What should this widget show?',
+                        style: const TextStyle(
                           fontSize: 24,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
-                    if (!failed && all.isNotEmpty)
+                    if (!failed && all.isNotEmpty && !full)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                         child: Text(
@@ -240,7 +266,41 @@ class ChooseSheet extends StatelessWidget {
                           style: const TextStyle(fontSize: 16, height: 1.45),
                         ),
                       )
-                    else ...[
+                    else if (full)
+                      const Padding(
+                        padding: EdgeInsets.all(16),
+                        child: Text(
+                          'The free version has one widget. Edit or remove that one, or get Premium to add as many as you like.',
+                          style: TextStyle(fontSize: 16, height: 1.45),
+                        ),
+                      )
+                    else if (!premium) ...[
+                      for (final c in all)
+                        ListTile(
+                          selected: picked.contains(c.id),
+                          leading: BankChip(styleFor(c)),
+                          title: Text(
+                            c.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          subtitle: Text(c.section.title),
+                          trailing: Icon(
+                            picked.contains(c.id)
+                                ? Icons.radio_button_checked
+                                : Icons.radio_button_unchecked,
+                          ),
+                          onTap: () => onChanged(Choice.only({c.id})),
+                        ),
+                      ListTile(
+                        leading: const Icon(Icons.workspace_premium_outlined),
+                        title: const Text('Show several codes'),
+                        subtitle: const Text(
+                          'Favorites, categories and more widgets with Premium',
+                        ),
+                        onTap: onPremium,
+                      ),
+                    ] else ...[
                       group(
                         Icons.star_outline_rounded,
                         'Favorites',
@@ -294,6 +354,8 @@ class ChooseSheet extends StatelessWidget {
                           ? onRetry
                           : all.isEmpty
                           ? onClose
+                          : full
+                          ? onPremium
                           : ready
                           ? onDone
                           : null,
@@ -302,6 +364,8 @@ class ChooseSheet extends StatelessWidget {
                         ? 'Try again'
                         : all.isEmpty
                         ? 'Close'
+                        : full
+                        ? 'See Premium'
                         : 'Show in widget',
                   ),
                 ),

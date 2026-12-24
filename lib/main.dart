@@ -15,6 +15,7 @@ import 'wallet/cards_page.dart';
 import 'wallet/choose.dart';
 import 'wallet/design.dart';
 import 'wallet/marks.dart';
+import 'wallet/premium.dart';
 import 'wallet/sections.dart';
 import 'wallet/stack.dart';
 import 'wallet/theme.dart';
@@ -53,7 +54,9 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
       busy = false,
       authenticating = false,
       hidden = false,
-      ready = false;
+      ready = false,
+      premium = false,
+      offering = false;
   ThemeMode mode = ThemeMode.system;
   String? active;
   Section section = Section.mine;
@@ -116,8 +119,14 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
   }
 
   void reveal() {
-    final card = cards.where((c) => c.id == tapped).firstOrNull;
+    final id = tapped;
     tapped = null;
+    // The widget pop-up sends this instead of a card.
+    if (id == 'premium') {
+      offer();
+      return;
+    }
+    final card = cards.where((c) => c.id == id).firstOrNull;
     if (card == null) return;
     switchSection(card.section, focus: card.id);
     present(card);
@@ -154,7 +163,57 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
         }
       }
     });
-    if (!hidden) follow();
+    if (!hidden) {
+      follow();
+      if (!locked) checkPremium();
+    }
+  }
+
+  /// Google Play may have confirmed or refunded a payment since the last time.
+  Future<bool?> checkPremium() async {
+    final owned = await Premium.check();
+    if (owned != null && mounted) setState(() => premium = owned);
+    return owned;
+  }
+
+  /// Shows what Premium adds. True once the user owns it.
+  Future<bool> offer([String? reason]) async {
+    if (offering) return premium;
+    offering = true;
+    try {
+      await Navigator.push<void>(
+        page,
+        MaterialPageRoute(
+          builder:
+              (_) => PremiumPage(
+                owned: premium,
+                reason: reason,
+                onRestore: checkPremium,
+                onBuy: () async {
+                  // Google Play's payment sheet covers the app.
+                  final deal = await outdoors(Premium.buy);
+                  if (deal == Deal.bought) setState(() => premium = true);
+                  return deal;
+                },
+              ),
+        ),
+      );
+    } finally {
+      offering = false;
+    }
+    return premium;
+  }
+
+  int get space => (premium ? maxCodes : freeCodes) - cards.length;
+
+  /// Whether another code fits, after offering Premium if that would help.
+  Future<bool> room() async {
+    if (cards.length >= maxCodes) {
+      notify('The wallet is full. It holds up to $maxCodes codes.');
+      return false;
+    }
+    return space > 0 ||
+        await offer('You have used the $freeCodes codes in the free version.');
   }
 
   /// Set while the system's file screens are open on top of the app.
@@ -222,6 +281,7 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
         cards = await Vault.load();
         sections = await Vault.sections(cards);
         owner = await Vault.name();
+        premium = await Premium.stored();
         await refreshWidgets();
         ready = true;
       }
@@ -230,6 +290,7 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
       gate?.complete();
       gate = null;
       reveal();
+      unawaited(checkPremium());
     } catch (_) {
       notify('Unable to open wallet. Check device security and try again.');
     } finally {
@@ -308,6 +369,7 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
   }
 
   Future<void> addImage(bool gallery) async {
+    if (!await room()) return;
     final Uint8List? bytes;
     try {
       bytes = await pick(gallery);
@@ -331,6 +393,7 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
       return;
     }
     final chosen = <int>{0};
+    final free = space;
     if (found.length > 1) {
       chosen.clear();
       final ok = await showDialog<bool>(
@@ -345,6 +408,15 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         SourcePhoto(bytes!, height: 200),
+                        if (free < found.length)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 12),
+                            child: Text(
+                              premium
+                                  ? 'The wallet has room for $free more.'
+                                  : 'The free version has room for $free more.',
+                            ),
+                          ),
                         for (var i = 0; i < found.length; i++)
                           CheckboxListTile(
                             value: chosen.contains(i),
@@ -357,13 +429,15 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
                               overflow: TextOverflow.ellipsis,
                             ),
                             onChanged:
-                                (v) => refresh(() {
-                                  if (v == true) {
-                                    chosen.add(i);
-                                  } else {
-                                    chosen.remove(i);
-                                  }
-                                }),
+                                chosen.length >= free && !chosen.contains(i)
+                                    ? null
+                                    : (v) => refresh(() {
+                                      if (v == true) {
+                                        chosen.add(i);
+                                      } else {
+                                        chosen.remove(i);
+                                      }
+                                    }),
                           ),
                       ],
                     ),
@@ -607,6 +681,8 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
         await manageSections();
       case 'Reorder':
         await reorder();
+      case 'Premium':
+        await offer();
       case 'About and privacy':
         await Navigator.push<void>(
           page,
@@ -851,6 +927,10 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
     onTap: () => Navigator.pop(ctx, action),
   );
 
+  Future<void> add() async {
+    if (await room()) await addSheet();
+  }
+
   Future<void> addSheet() => sheet(
     'Add a QR code',
     (ctx) => [
@@ -880,6 +960,13 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
               ]),
         ),
       ),
+      if (Premium.sold)
+        row(
+          ctx,
+          Icons.workspace_premium_outlined,
+          'Premium',
+          note: premium ? 'Active' : 'Save more codes and add more widgets',
+        ),
       row(
         ctx,
         Icons.badge_outlined,
@@ -1061,7 +1148,7 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
               backgroundColor: scheme.primary,
               foregroundColor: scheme.onPrimary,
             ),
-            onPressed: addSheet,
+            onPressed: add,
             icon: const Icon(Icons.add, size: 30),
           ),
           side('Edit', Icons.edit_outlined, () => task(() => edit(current))),

@@ -48,6 +48,14 @@ open class MainActivity : FlutterFragmentActivity() {
         if (Build.VERSION.SDK_INT < 33) window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
 
+    // Not made until the wallet asks, so the widget pop-up never contacts Google Play.
+    private val shop = lazy { Shop(this) }
+
+    override fun onDestroy() {
+        if (shop.isInitialized()) shop.value.close()
+        super.onDestroy()
+    }
+
     /** An image waiting for the storage permission, which only Android 9 and older ask for. */
     private var unsaved: Pair<ByteArray, MethodChannel.Result>? = null
 
@@ -119,6 +127,9 @@ open class MainActivity : FlutterFragmentActivity() {
                     }
                     "save" -> save(call.arguments as ByteArray,reply)
                     "opened" -> reply.success(opened.also { opened = null })
+                    "owned" -> shop.value.owned(reply)
+                    "price" -> shop.value.price(reply)
+                    "buy" -> shop.value.buy(reply)
                     // Only SimpanQR's own pages. The browser goes online, not the app.
                     "page" -> {
                         val page = call.arguments as String

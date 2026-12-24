@@ -1,6 +1,6 @@
 # SimpanQR
 
-A Flutter wallet for standard QR codes. No account, server, analytics, ads or payment processing. All decoding and vault operations happen on the device. A code is data. SimpanQR never opens a decoded address, joins a network or initiates a payment.
+A Flutter wallet for standard QR codes. No account, server, analytics or ads. All decoding and vault operations happen on the device. A code is data. SimpanQR never opens a decoded address, joins a network or initiates a payment.
 
 [Download the latest Android APK from Releases](https://github.com/danishayman/SimpanQR/releases/latest)
 
@@ -27,10 +27,18 @@ When adding or editing a card, tap one of the common banks, **See all** to searc
 
 Android has two home-screen widgets: **SimpanQR Wide** (4x2) and **SimpanQR Large** (4x4). Each shows one card at a time. On Android 16 or later, swipe up or down with a quick flick and the next card slides into place. A swipe slower than about a third of a second can make the home screen pick the widget up instead, as if you touched and held it. On older versions the cards are a stack: swipe down to lift the top card away and up to bring it back. Tap a card to open its QR code full screen in the app. If the app lock is on, you unlock first. There is no iOS widget, because iOS does not allow swiping inside one.
 
-- Drop a widget on the home screen and choose **Favorites**, a category or individual QR codes. If the app lock is on, you unlock first. Leaving without choosing cancels the new widget.
+- Drop a widget on the home screen and choose a QR code. With Premium, choose **Favorites**, a category or several codes. If the app lock is on, you unlock first. Leaving without choosing cancels the new widget.
 - Favorites and sections follow later changes to your wallet. Individually chosen codes stay as picked until you change them or delete the cards.
 - To change a widget on Android 12 or later, touch and hold it, then tap the edit button. On older versions, remove it and add it again. Tap an empty widget to choose.
 - **Anyone who sees your home screen can scan the codes in a widget, even while SimpanQR is locked.** Widgets also show each card's bank, notes and display name, so you can tell the codes apart.
+
+## Free and Premium
+
+The Android version saves 3 codes for free and has one widget that shows one code. Premium is a one-time purchase through Google Play for up to 250 codes and any number of widgets, each showing favorites, a category or several codes. App lock, backup, restore and sharing are free. The iOS version has no purchase and no code limit.
+
+- Limits only stop you from adding more. Codes and widgets you already have keep working, also after restoring a larger backup or a refund.
+- The product in Play Console is a one-time product with the ID `premium`. The price is set there, and the app shows what Google Play returns.
+- `Shop.kt` talks to the Google Play app, which does everything online. SimpanQR keeps no internet permission, and the billing library's own usage reporting is removed in the manifest. Google Play may refuse to sell to a copy that was not installed from it, such as a build from GitHub.
 
 ## Development
 

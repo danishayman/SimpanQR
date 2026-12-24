@@ -22,6 +22,9 @@ Do the steps in order. The answers and texts to paste are in [play/listing.md](p
 - [ ] If your personal account was created after 13 November 2023: run a **closed test** with at least 12 people who stay opted in for 14 days in a row. Invite a few more in case someone leaves, ask them to really use the app and note their feedback, because Google asks about it. Then apply for production access.
 - [ ] Release to production. Start with Malaysia, or all countries.
 - [ ] Later, for Premium: get a D-U-N-S number for the business, then use **Change account type** to turn this account into an organization account. Google then shows the business name, address, phone and email. Wait 72 hours before submitting a new app. An organization account cannot go back to a personal one.
+- [ ] Once it is an organization account, set up a payments profile, which selling needs. Read what Google will show publicly before you confirm.
+- [ ] After the first upload with version 1.8.0 or later, open **Monetize → One-time products** and create one with the ID `premium`, exactly. Set RM4.90 for Malaysia, check the other countries' prices and activate it. The ID cannot be changed or reused.
+- [ ] Under **Settings → License testing**, add your testers' Google accounts, so they can try buying without being charged. Then run the Premium steps in [DEVICE_TESTS.md](../DEVICE_TESTS.md) with a copy installed from Google Play.
 
 ## 3. App Store
 

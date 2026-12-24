@@ -1,19 +1,19 @@
 # Google Play form answers
 
-Play Console sometimes renames or adds questions. Answer from what the app does, not only from this file. These answers match version 1.7.3.
+Play Console sometimes renames or adds questions. Answer from what the app does, not only from this file. These answers match version 1.8.0.
 
 | Form | Answer |
 | --- | --- |
-| App access | All functionality is available without special access. The app lock is off until the user turns it on. |
+| App access | All functionality is available without special access. The free limits (3 codes, one widget) lift with the Premium purchase. The app lock is off until the user turns it on. |
 | Ads | No ads. |
 | Advertising ID | Not used. |
-| Content rating | Category: utility or other app, not a game or social app. Violence, sexual content, language, drugs, gambling: No. Users interacting or exchanging content inside the app: No. Sharing goes through the phone's own share sheet. Shares location: No. Digital purchases: No. |
+| Content rating | Category: utility or other app, not a game or social app. Violence, sexual content, language, drugs, gambling: No. Users interacting or exchanging content inside the app: No. Sharing goes through the phone's own share sheet. Shares location: No. Digital purchases: Yes, one (Premium). |
 | Target audience | 18 and over. The app is made for adults who pay by QR, and this keeps it out of the children's program. |
 | News app, government app, health features | No to each. |
 | Financial features | "My app doesn't provide any financial features". It stores images only: no payments, accounts, balances, loans or crypto. |
 | Data safety: does the app collect or share user data? | **No.** Google does not count data that is only processed on the device, or sent somewhere because the user chose to share it. |
 | Data safety: account creation | The app has no accounts. |
-| Sensitive permissions | None to declare. The app asks for no photo, camera, location or internet permission. Storage permission applies only to Android 9 and older. |
+| Sensitive permissions | None to declare. The app asks for no photo, camera, location or internet permission. It has the normal billing permission. Storage permission applies only to Android 9 and older. |
 
 ## If Google asks about bank names and logos
 
