@@ -44,6 +44,16 @@ import UIKit
               }
             }
           }
+        // Only SimpanQR's own pages. The browser goes online, not the app.
+        case "page":
+          guard let page = call.arguments as? String, ["privacy", "terms", "support"].contains(page),
+            let url = URL(string: "https://danishayman.github.io/SimpanQR/\(page).html") else {
+            reply(FlutterError(code: "platform", message: "Operation failed", details: nil))
+            return
+          }
+          UIApplication.shared.open(url) { opened in
+            reply(opened ? nil : FlutterError(code: "platform", message: "Operation failed", details: nil))
+          }
         case "brightness":
           if call.arguments as? Bool == true {
             if self.savedBrightness == nil { self.savedBrightness = UIScreen.main.brightness }
