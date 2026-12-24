@@ -1,7 +1,7 @@
 # Google Play listing
 
 Category: **Tools**. Not Finance, because the app offers no financial service. Free, no ads, no in-app purchases.
-Email: danishaiman3b@gmail.com. Website: https://danishayman.github.io/SimpanQR/
+Email: zaglabs.support@gmail.com. Website: https://danishayman.github.io/SimpanQR/
 Privacy policy: https://danishayman.github.io/SimpanQR/privacy.html
 
 Graphics in this folder: `icon-512.png`, `feature-1024x500.png` and `phone/`.

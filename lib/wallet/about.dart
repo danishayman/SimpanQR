@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
+import '../vault/vault.dart' show bridge;
 
 /// Matches pubspec.yaml. A test fails when they differ.
-const version = '1.7.2';
-const contact = 'danishaiman3b@gmail.com';
+const version = '1.7.3';
 const site = 'danishayman.github.io/SimpanQR';
 
-/// The app cannot go online, so the policy is readable here in full. The
-/// addresses are plain text, because SimpanQR never opens a link.
+/// The app cannot go online, so what matters is readable here. The full pages
+/// open in the browser. The contact email is only there, so it can change
+/// without an app update.
 const _parts = [
   (
     'Your privacy',
@@ -37,6 +38,19 @@ const _parts = [
     'SimpanQR is independent. It is not affiliated with, endorsed by or sponsored by any bank, e-wallet or payment network. Names and logos belong to their owners and only help you tell your cards apart.',
   ),
 ];
+
+/// Opens one of SimpanQR's own pages in the browser. Only the page's name goes
+/// to the platform, so this can never open an address from a code.
+Future<void> _open(BuildContext context, String page) async {
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    await bridge.invokeMethod<void>('page', page);
+  } catch (_) {
+    messenger.showSnackBar(
+      SnackBar(content: Text('Open $site/$page.html in your browser.')),
+    );
+  }
+}
 
 class AboutPage extends StatelessWidget {
   const AboutPage({super.key});
@@ -77,12 +91,22 @@ class AboutPage extends StatelessWidget {
                     part(title, Text(body, style: text)),
                   part(
                     'Full policy, terms and help',
-                    const SelectableText(
-                      'https://$site/privacy.html\n'
-                      'https://$site/terms.html\n'
-                      'https://$site/support.html\n'
-                      '$contact',
-                      style: text,
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Text('These open in your browser.', style: text),
+                        for (final (name, page) in const [
+                          ('Privacy policy', 'privacy'),
+                          ('Terms of use', 'terms'),
+                          ('Help and contact', 'support'),
+                        ])
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(name),
+                            trailing: const Icon(Icons.open_in_new, size: 20),
+                            onTap: () => _open(context, page),
+                          ),
+                      ],
                     ),
                   ),
                   OutlinedButton(
