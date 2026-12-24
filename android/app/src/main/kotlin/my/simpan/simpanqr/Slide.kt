@@ -41,6 +41,8 @@ private const val MAX_PIXELS = 4_000_000
 
 /** How far a card moves, as a part of its height, before it counts as a swipe. */
 private const val STILL = .03f
+/** Seconds of drawing after the last movement, enough to reach the moment the finger lifts. */
+private const val AWAKE = .2f
 /** How much smaller a card gets on its way out. */
 private const val SHRINK = .16f
 
@@ -93,6 +95,9 @@ internal class Slide(private val c: Context, private val cards: List<Face>, priv
             val drag = out.addTouch(0f,low,top,RemoteComposeWriter.STOP_NOTCHES_EVEN.toInt(),0f,0,
                 floatArrayOf(stops),out.easing(12f,5f,7f),Utils.asNan(RemoteContext.ID_TOUCH_POS_Y),step,DIV,-1f,MUL)
             check(Utils.idFromNan(drag) == Utils.idFromNan(self))
+            // Left alone, Android redraws only every second frame once the finger lifts. Nothing shows
+            // this value, but animating it during the drag asks for every frame, and that carries on.
+            out.floatExpression(floatArrayOf(drag),out.anim(AWAKE))
             val near = of(drag,.5f,ADD,FLOOR)
             val off = of(drag,near,SUB)
             // Ignores tiny movements, so a swipe between home screens leaves the card in place.

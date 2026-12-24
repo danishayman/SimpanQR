@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 /// Matches pubspec.yaml. A test fails when they differ.
-const version = '1.7.0';
+const version = '1.7.1';
 const contact = 'danishaiman3b@gmail.com';
 const site = 'danishayman.github.io/SimpanQR';
 
