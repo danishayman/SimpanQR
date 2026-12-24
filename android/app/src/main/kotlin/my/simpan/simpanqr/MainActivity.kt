@@ -5,6 +5,7 @@ import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.MediaScannerConnection
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
@@ -118,6 +119,14 @@ open class MainActivity : FlutterFragmentActivity() {
                     }
                     "save" -> save(call.arguments as ByteArray,reply)
                     "opened" -> reply.success(opened.also { opened = null })
+                    // Only SimpanQR's own pages. The browser goes online, not the app.
+                    "page" -> {
+                        val page = call.arguments as String
+                        require(page in setOf("privacy","terms","support"))
+                        startActivity(Intent(Intent.ACTION_VIEW,
+                            Uri.parse("https://danishayman.github.io/SimpanQR/$page.html")))
+                        reply.success(null)
+                    }
                     "directory" -> reply.success(noBackupFilesDir.absolutePath)
                     "brightness" -> {
                         window.attributes = window.attributes.apply {
