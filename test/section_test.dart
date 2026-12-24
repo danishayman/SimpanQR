@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:simpanqr/main.dart';
 import 'package:simpanqr/vault/vault.dart';
+import 'package:simpanqr/wallet/cards_page.dart';
 import 'package:simpanqr/wallet/design.dart';
+import 'package:simpanqr/wallet/theme.dart';
 import 'package:simpanqr/wallet/widgets.dart';
 import 'lock_test.dart' show prompt;
 import 'stack_test.dart' show entry, launch, work;
@@ -273,5 +275,68 @@ void main() {
     visit();
     await work(tester);
     expect(find.text('Unlock SimpanQR'), findsOneWidget);
+  });
+
+  testWidgets('search covers every category, or just one', (tester) async {
+    final family = Section.named('Family');
+    await launch(tester, [
+      entry('Aina', section: family),
+      entry('Lunch'),
+      entry('Rent', section: Section.others),
+    ]);
+    Future<void> press(Finder f) async {
+      await tester.ensureVisible(f);
+      await tester.pumpAndSettle();
+      await tester.tap(f);
+      await tester.pumpAndSettle();
+    }
+
+    Finder pill(String text) =>
+        find.descendant(of: find.byType(Pill), matching: find.text(text));
+    Finder card(String label) =>
+        find.descendant(of: find.byType(CardsPage), matching: find.text(label));
+    void shows(List<String> labels) {
+      for (final label in ['Aina', 'Lunch', 'Rent']) {
+        expect(
+          card(label),
+          labels.contains(label) ? findsOneWidget : findsNothing,
+        );
+      }
+    }
+
+    await press(find.byTooltip('Search all cards'));
+    shows(['Aina', 'Lunch', 'Rent']);
+    await press(pill('Others'));
+    shows(['Rent']);
+    await press(pill('My QR'));
+    shows(['Lunch']);
+    await press(pill('Family'));
+    shows(['Aina']);
+    await press(find.byTooltip('Favorite'));
+    await work(tester);
+    await press(pill('Favorites'));
+    shows(['Aina']);
+    await press(pill('All'));
+    shows(['Aina', 'Lunch', 'Rent']);
+
+    // A card from another category opens there.
+    await tester.enterText(find.byType(TextField), 'aina');
+    await tester.pumpAndSettle();
+    shows(['Aina']);
+    await press(card('Aina'));
+    expect(find.byType(CardsPage), findsNothing);
+    expect(find.bySemanticsLabel('QR for Aina'), findsOneWidget);
+    expect(find.text('1 of 1'), findsOneWidget);
+  });
+
+  testWidgets('search opens from an empty category', (tester) async {
+    await launch(tester, [entry('Lunch')]);
+    await tester.tap(find.text('Others'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Search all cards'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lunch'));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('QR for Lunch'), findsOneWidget);
   });
 }

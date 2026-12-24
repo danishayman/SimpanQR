@@ -1,7 +1,10 @@
+import 'dart:io';
 import 'dart:typed_data';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qr/qr.dart';
 import 'package:simpanqr/scanner/scan.dart';
+import 'package:simpanqr/vault/vault.dart';
 import 'package:zxing_lib/common.dart';
 import 'package:image/image.dart' as im;
 
@@ -83,5 +86,65 @@ void main() {
       () => verify(SymbolData(found.first.png, 'wrong', '')),
       throwsFormatException,
     );
+  });
+
+  /// The grid with a white square and some specks over the middle, like a logo.
+  BitMatrix branded(BitMatrix grid) {
+    final out = grid.clone();
+    final half = grid.width ~/ 2, reach = grid.width ~/ 9;
+    for (var y = half - reach; y <= half + reach; y++) {
+      for (var x = half - reach; x <= half + reach; x++) {
+        if (out.get(x, y) != ((x * y) % 7 == 0)) out.flip(x, y);
+      }
+    }
+    return out;
+  }
+
+  test('a logo in the middle is replaced by the modules it hid', () {
+    for (final text in ['short', 'SimpanQR fixture ' * 12]) {
+      final grid = sample(text);
+      final marked = branded(grid);
+      expect(marked == grid, isFalse);
+      final found = scan(renderGrid(marked)).single;
+      expect(found.text, text);
+      expect(found.words, decodeGrid(grid).$1);
+      expect(found.png, renderGrid(grid));
+
+      // Cards saved by older versions get the same picture.
+      final old = SymbolData(renderGrid(marked), found.words, text);
+      expect(mended(old).png, renderGrid(grid));
+      final fine = SymbolData(renderGrid(grid), found.words, text);
+      expect(mended(fine), same(fine));
+      final wrong = SymbolData(renderGrid(marked), 'wrong', text);
+      expect(mended(wrong), same(wrong));
+    }
+  });
+
+  test('saved cards are mended once, at the first start', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    FlutterSecureStorage.setMockInitialValues({});
+    final folder = Directory.systemTemp.createTempSync('simpanqr-test-');
+    final bus =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    bus.setMockMethodCallHandler(bridge, (_) async => folder.path);
+    addTearDown(() {
+      bus.setMockMethodCallHandler(bridge, null);
+      folder.deleteSync(recursive: true);
+    });
+    final grid = sample('SimpanQR fixture ' * 12);
+    final card = CardData(
+      SymbolData(renderGrid(branded(grid)), decodeGrid(grid).$1, 'text'),
+      'Shop',
+      '',
+      0,
+      favorite: true,
+    );
+    await Vault.save([card]);
+    final loaded = (await Vault.load()).single;
+    expect(loaded.code.png, renderGrid(grid));
+    expect((loaded.id, loaded.label, loaded.favorite), (card.id, 'Shop', true));
+    expect(loaded.code.words, card.code.words);
+    expect(await Vault.storage.read(key: 'mended'), 'yes');
+    expect((await Vault.load()).single.code.png, renderGrid(grid));
   });
 }

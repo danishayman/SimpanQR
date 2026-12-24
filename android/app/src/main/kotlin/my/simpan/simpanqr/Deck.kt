@@ -17,9 +17,12 @@ import android.graphics.PorterDuffColorFilter
 import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.text.TextPaint
+import android.text.TextUtils
 import android.util.AtomicFile
 import android.view.View
 import android.widget.RemoteViews
@@ -222,6 +225,8 @@ private fun budget(c: Context, count: Int): Int =
     c.resources.displayMetrics.run { widthPixels * heightPixels } * 4 / count
 
 private const val LOGO = 240
+/** Height of the name under a code, as a part of the code's size. */
+private const val STRIP = .1f
 internal fun logo(face: Face): Bitmap? {
     if (face.logo.isEmpty()) return null
     val image = BitmapFactory.decodeByteArray(face.logo,0,face.logo.size)
@@ -229,16 +234,17 @@ internal fun logo(face: Face): Bitmap? {
     return Bitmap.createScaledBitmap(image,(image.width * scale).toInt(),maxOf(1,(image.height * scale).toInt()),true)
 }
 
-/** The QR on a white panel. Modules keep a whole-number scale so they stay sharp. */
-private fun panel(face: Face, budget: Int): Bitmap {
+/** The QR on a white panel, with the name under it if there is one. Modules keep a whole-number scale so they stay sharp. */
+private fun panel(face: Face, name: String, budget: Int): Bitmap {
     val qr = modules(face.png)
-    val room = sqrt(maxOf(0,budget - LOGO * LOGO * 4) / 4f).toInt()
+    val room = sqrt(maxOf(0,budget - LOGO * LOGO * 4) / 4f / (1 + STRIP)).toInt()
     val side = qr.width * maxOf(1,minOf((560 + qr.width - 1) / qr.width,room / qr.width))
-    val out = Bitmap.createBitmap(side,side,Bitmap.Config.ARGB_8888)
+    val high = side + if (name.isBlank()) 0 else (side * STRIP).toInt()
+    val out = Bitmap.createBitmap(side,high,Bitmap.Config.ARGB_8888)
     val canvas = Canvas(out)
     // The corners cut into the quiet zone only.
     val round = side * .055f
-    canvas.drawRoundRect(RectF(0f,0f,side.toFloat(),side.toFloat()),round,round,
+    canvas.drawRoundRect(RectF(0f,0f,side.toFloat(),high.toFloat()),round,round,
         Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
     canvas.drawBitmap(qr,null,Rect(0,0,side,side),Paint().apply {
         isFilterBitmap = false
@@ -247,6 +253,16 @@ private fun panel(face: Face, budget: Int): Bitmap {
         // White stays white, and the panel keeps its rounded corners.
         xfermode = PorterDuffXfermode(PorterDuff.Mode.MULTIPLY)
     })
+    if (high > side) {
+        val ink = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = NIGHT
+            textSize = side * .055f
+            typeface = Typeface.DEFAULT_BOLD
+            textAlign = Paint.Align.CENTER
+        }
+        val text = TextUtils.ellipsize(name,ink,side * .9f,TextUtils.TruncateAt.END).toString()
+        canvas.drawText(text,side / 2f,side - ink.ascent(),ink)
+    }
     return out
 }
 
@@ -302,8 +318,10 @@ internal class Pile(val c: Context, val id: Int, val wide: Boolean) : RemoteView
         view.setInt(R.id.size,"setWidth",now.width)
         view.setInt(R.id.size,"setHeight",now.height)
         view.setInt(R.id.field,"setColorFilter",face.color)
-        view.setImageViewBitmap(R.id.code,panel(face,budget(c,all.size)))
-        view.setContentDescription(R.id.code,"${face.bank} QR code $place".trim())
+        view.setImageViewBitmap(R.id.code,panel(face,if (now.beside) "" else face.name,budget(c,all.size)))
+        // The large card has the name in its image, so it is read out from here.
+        val owner = if (now.beside || face.name.isBlank()) "" else ", ${face.name}"
+        view.setContentDescription(R.id.code,"${face.bank} QR code $place".trim() + owner)
         // Views are reused, so a card without a logo must clear the last one.
         val mark = logo(face)
         view.setImageViewBitmap(R.id.logo,mark)
@@ -312,7 +330,8 @@ internal class Pile(val c: Context, val id: Int, val wide: Boolean) : RemoteView
         view.setViewVisibility(R.id.count,if (place.isEmpty()) View.GONE else View.VISIBLE)
         val ink = if (Color.luminance(face.color) > .25f) NIGHT else Color.WHITE
         view.setTextColor(R.id.count,ink)
-        for ((field,text) in listOf(R.id.notes to face.notes,R.id.name to face.name)) {
+        val texts = listOfNotNull(R.id.notes to face.notes,if (now.beside) R.id.name to face.name else null)
+        for ((field,text) in texts) {
             view.setTextViewText(field,text)
             view.setTextColor(field,ink)
             view.setViewVisibility(field,if (text.isEmpty()) View.GONE else View.VISIBLE)

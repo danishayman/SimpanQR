@@ -4,18 +4,18 @@ import 'banks.dart';
 import 'marks.dart';
 import 'theme.dart';
 
-/// Search, filter and sort one section. Pops with the chosen card's id.
+/// Search, filter and sort the cards of every section. Pops with the chosen card.
 class CardsPage extends StatefulWidget {
   const CardsPage({
     super.key,
-    required this.section,
+    required this.sections,
     required this.cards,
     required this.sort,
     required this.stars,
     required this.onFilter,
     required this.onStar,
   });
-  final Section section;
+  final List<Section> sections;
   final List<CardData> Function() cards;
   final String sort;
   final bool stars;
@@ -54,6 +54,9 @@ class _CardsPageState extends State<CardsPage> {
   late var sort = widget.sort, stars = widget.stars;
   String query = '';
 
+  /// The only section shown, or null for all of them.
+  Section? section;
+
   void change(VoidCallback edit) {
     setState(edit);
     widget.onFilter(sort, stars);
@@ -61,8 +64,16 @@ class _CardsPageState extends State<CardsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final all = widget.cards();
-    final items = arrange(all, query: query, sort: sort, stars: stars);
+    final items = arrange(
+      [
+        for (final s in widget.sections)
+          if (section == null || s == section)
+            ...widget.cards().where((c) => c.section == s),
+      ],
+      query: query,
+      sort: sort,
+      stars: stars,
+    );
     final scheme = Theme.of(context).colorScheme;
     final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
     final step = 78 * scale.clamp(1.0, 2.5);
@@ -79,11 +90,11 @@ class _CardsPageState extends State<CardsPage> {
                   child: TextField(
                     decoration: InputDecoration(
                       hintText:
-                          widget.section == Section.mine
-                              ? 'Search my codes'
-                              : widget.section.people
-                              ? 'Search people'
-                              : 'Search ${widget.section.title}',
+                          section == null
+                              ? stars
+                                  ? 'Search favorites'
+                                  : 'Search all codes'
+                              : 'Search ${section!.title}',
                       filled: true,
                       fillColor: scheme.surfaceContainerHighest,
                       enabledBorder: OutlineInputBorder(
@@ -118,12 +129,10 @@ class _CardsPageState extends State<CardsPage> {
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   child: Row(
                     children: [
-                      Pill('All', !stars, () => change(() => stars = false)),
-                      Pill(
-                        'Favorites',
-                        stars,
-                        () => change(() => stars = !stars),
-                      ),
+                      choice('All', null, false),
+                      choice('Favorites', null, true),
+                      for (final s in widget.sections)
+                        choice(s.title, s, false),
                     ],
                   ),
                 ),
@@ -148,6 +157,21 @@ class _CardsPageState extends State<CardsPage> {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget choice(String title, Section? only, bool favorites) {
+    final selected = section == only && stars == favorites;
+    return Reveal(
+      selected,
+      Pill(
+        title,
+        selected,
+        () => change(() {
+          section = only;
+          stars = favorites;
+        }),
       ),
     );
   }
@@ -181,7 +205,7 @@ class _CardsPageState extends State<CardsPage> {
                 child: Material(
                   type: MaterialType.transparency,
                   child: InkWell(
-                    onTap: () => Navigator.pop(context, c.id),
+                    onTap: () => Navigator.pop(context, c),
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(20, 0, 8, 26),
                       child: Row(

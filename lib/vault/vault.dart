@@ -85,6 +85,7 @@ class CardData {
   }) : id = id ?? base64UrlEncode(randomBytes(12)),
        created = created ?? DateTime.now().millisecondsSinceEpoch;
   CardData update({
+    SymbolData? code,
     String? name,
     String? bank,
     String? displayName,
@@ -92,7 +93,7 @@ class CardData {
     bool? star,
     Section? section,
   }) => CardData(
-    code,
+    code ?? this.code,
     name ?? label,
     category,
     shade ?? color,
@@ -160,6 +161,10 @@ class CardData {
     return card;
   }
 }
+
+List<CardData> _mend(List<CardData> cards) => [
+  for (final c in cards) c.update(code: mended(c.code)),
+];
 
 const limit = 20 * 1024 * 1024;
 final _algorithm = AesGcm.with256bits();
@@ -280,8 +285,23 @@ class Vault {
 
   static Future<List<CardData>> load() async {
     final f = await file();
-    if (!await f.exists()) return [];
-    return named(await openVault(await f.readAsBytes(), await key(f)));
+    if (!await f.exists()) {
+      await storage.write(key: 'mended', value: 'yes');
+      return [];
+    }
+    var cards = await openVault(await f.readAsBytes(), await key(f));
+    // Versions before 1.7.2 kept codes with a logo as they were read. Once is
+    // enough, because new and restored codes are mended as they are scanned.
+    if (await storage.read(key: 'mended') != 'yes') {
+      try {
+        cards = await compute(_mend, cards);
+        await save(cards);
+        await storage.write(key: 'mended', value: 'yes');
+      } catch (_) {
+        /* The cards still work. Tried again at the next start. */
+      }
+    }
+    return named(cards);
   }
 
   /// My QR, Others and the user's categories in the user's order, including

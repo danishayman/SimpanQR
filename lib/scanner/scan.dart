@@ -71,6 +71,62 @@ BitMatrix threshold(im.Image image) {
   }
 }
 
+/// Redraws a symbol from its corrected data. A logo over the middle, or dirt,
+/// leaves wrong modules that only error correction makes up for. The data,
+/// version, correction level and mask stay the same.
+BitMatrix mend(BitMatrix bits, String words) {
+  try {
+    final parser = qr.BitMatrixParser(bits.clone());
+    final version = parser.readVersion();
+    final format = parser.readFormatInformation();
+    final level = format.errorCorrectionLevel;
+    final blocks = version.getECBlocksForLevel(level);
+    final total = version.totalCodewords;
+    final data = BitArray();
+    for (final byte in base64Decode(words)) {
+      data.appendBits(byte, 8);
+    }
+    final drawn = qr.ByteMatrix(bits.width, bits.height);
+    qr.MatrixUtil.buildMatrix(
+      qr.Encoder.interleaveWithECBytes(
+        data,
+        total,
+        total - blocks.totalECCodewords,
+        blocks.numBlocks,
+      ),
+      level,
+      version,
+      format.dataMask,
+      drawn,
+    );
+    final clean = BitMatrix(bits.width);
+    for (var y = 0; y < bits.height; y++) {
+      for (var x = 0; x < bits.width; x++) {
+        if (drawn.get(x, y) == 1) clean.set(x, y);
+      }
+    }
+    if (decodeGrid(clean).$1 == words) return clean;
+  } catch (_) {
+    /* The symbol as it was read still works. */
+  }
+  return bits;
+}
+
+/// Mends a card saved before [scan] did, or gives it back unchanged.
+SymbolData mended(SymbolData symbol) {
+  try {
+    final grid = squareGrid(threshold(readImage(symbol.png)));
+    if (decodeGrid(grid).$1 != symbol.words) return symbol;
+    final clean = mend(grid, symbol.words);
+    if (clean == grid) return symbol;
+    final code = SymbolData(renderGrid(clean), symbol.words, symbol.text);
+    verify(code);
+    return code;
+  } catch (_) {
+    return symbol;
+  }
+}
+
 Uint8List renderGrid(BitMatrix bits) {
   final pitch = (800 ~/ (bits.width + 8)).clamp(4, 16);
   final side = (bits.width + 8) * pitch;
@@ -147,7 +203,11 @@ List<SymbolData> scan(Uint8List input) {
       try {
         final (words, text) = decodeGrid(candidate.bits);
         if (results.any((s) => s.words == words)) continue;
-        final code = SymbolData(renderGrid(candidate.bits), words, text);
+        final code = SymbolData(
+          renderGrid(mend(candidate.bits, words)),
+          words,
+          text,
+        );
         verify(code);
         results.add(code);
       } catch (_) {
