@@ -6,7 +6,7 @@ Do the steps in order. The answers and texts to paste are in [play/listing.md](p
 
 - [ ] Read the [privacy policy](../docs/privacy.html) and [terms](../docs/terms.html). They are drafts, not legal advice, and you are the one bound by them.
 - [ ] Merge this branch into `main`.
-- [ ] On GitHub, open **Settings → Pages**, choose **Deploy from a branch**, then `main` and `/docs`. Check that https://danishayman.github.io/SimpanQR/privacy.html opens.
+- [ ] On GitHub, open **Settings → Pages**, choose **Deploy from a branch**, then `main` and `/docs`. Check that https://simpanqr.danishaiman.com/privacy.html opens.
 - [ ] Work through [DEVICE_TESTS.md](../DEVICE_TESTS.md) on a real phone.
 - [ ] Decide what you will do if a store rejects the bank logos. Neither store accepts a disclaimer in place of permission, and Google can suspend an app or account for repeated violations. The fallback is plain text names.
 

@@ -1,8 +1,8 @@
 # Google Play listing
 
 Category: **Tools**. Not Finance, because the app offers no financial service. Free to install, no ads, one in-app purchase (Premium).
-Email: zaglabs.support@gmail.com. Website: https://danishayman.github.io/SimpanQR/
-Privacy policy: https://danishayman.github.io/SimpanQR/privacy.html
+Email: zaglabs.support@gmail.com. Website: https://simpanqr.danishaiman.com/
+Privacy policy: https://simpanqr.danishaiman.com/privacy.html
 
 Graphics in this folder: `icon-512.png`, `feature-1024x500.png` and `phone/`.
 
@@ -10,7 +10,7 @@ Graphics in this folder: `icon-512.png`, `feature-1024x500.png` and `phone/`.
 
 **App name** (30 max)
 
-    SimpanQR: Offline QR Wallet
+    SimpanQR
 
 **Short description** (80 max)
 
@@ -57,7 +57,7 @@ The app itself is in English, and the description says so.
 
 **App name**
 
-    SimpanQR: Dompet QR Offline
+    SimpanQR
 
 **Short description**
 

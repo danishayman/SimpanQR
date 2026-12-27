@@ -47,7 +47,7 @@ Primary category: **Utilities**. Free, no in-app purchases. Bundle ID: `my.simpa
 
     SimpanQR is independent and is not affiliated with, endorsed by or sponsored by any bank, e-wallet or payment network. Names and logos in the app belong to their owners and only help you tell your cards apart.
 
-**Support URL**: https://danishayman.github.io/SimpanQR/support.html
-**Marketing URL**: https://danishayman.github.io/SimpanQR/
-**Privacy policy URL**: https://danishayman.github.io/SimpanQR/privacy.html
+**Support URL**: https://simpanqr.danishaiman.com/support.html
+**Marketing URL**: https://simpanqr.danishaiman.com/
+**Privacy policy URL**: https://simpanqr.danishaiman.com/privacy.html
 **Copyright**: 2026 and your legal name

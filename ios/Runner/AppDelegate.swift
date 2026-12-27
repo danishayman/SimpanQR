@@ -47,7 +47,7 @@ import UIKit
         // Only SimpanQR's own pages. The browser goes online, not the app.
         case "page":
           guard let page = call.arguments as? String, ["privacy", "terms", "support"].contains(page),
-            let url = URL(string: "https://danishayman.github.io/SimpanQR/\(page).html") else {
+            let url = URL(string: "https://simpanqr.danishaiman.com/\(page).html") else {
             reply(FlutterError(code: "platform", message: "Operation failed", details: nil))
             return
           }
