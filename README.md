@@ -1,40 +1,32 @@
 # SimpanQR
 
-A Flutter wallet for standard QR codes. No account, server, analytics, ads or payment processing. All decoding and vault operations happen on the device. A code is data. SimpanQR never opens a decoded address, joins a network or initiates a payment.
+Keep your payment QR codes in one private wallet. Save them from a picture, then show, share or put them on your home screen.
 
-[Download the latest Android APK from Releases](https://github.com/danishayman/SimpanQR/releases/latest)
+SimpanQR works offline, with no account, ads or tracking. It never opens a code's link, joins a network or makes a payment.
 
-## Bank designs and names
+**[Download for Android](https://github.com/danishayman/SimpanQR/releases/latest)** · [Website](https://simpanqr.danishaiman.com/) · [Help](https://simpanqr.danishaiman.com/support.html) · [Privacy](https://simpanqr.danishaiman.com/privacy.html)
 
-When adding or editing a card, tap one of the common banks, **See all** to search every bank, or **Others** for any other QR code. Typing a provider's name in the **Notes** field, such as Maybank, picks its design for you. A bank you choose yourself is never replaced. Each of the 26 presets is styled like a counter stand, with the provider's colors and logo around a pink QR frame. Logos are trademarks of their owners and appear only to identify the provider. SimpanQR is not affiliated with or endorsed by any of them, and a logo does not verify who owns a QR code. Some logos are shown in white, or without a tagline, so they stay readable on the card color. The **DuitNow QR** and **Malaysia National QR** wording appears only when the saved code contains DuitNow's merchant identifier.
+## Using the app
 
-**Notes** is the card's label, such as a nickname. It shows on your cards and widgets, but not in the fullscreen view or when you share. Leave it blank to use the bank you tapped, or the display name if there is none. The first launch asks for your display name, which you can skip. It fills in new cards under My QR. Change it in **Wallet settings → Display name**. On each card, **Display name** is optional and visible under the QR in the wallet, fullscreen view and exported PNG. Leave it blank to omit your name. The bank and display name never change the encoded recipient. Always verify the recipient in your banking app before confirming a payment.
+- **Add a code:** tap **+**, choose **Gallery** or **Files**, and pick a PNG or JPEG. Then pick a bank, or **Others** for any other code.
+- **Browse:** swipe left for the next card and right to go back. Tap the magnifier to search every card.
+- **Get paid:** tap a card to show it full screen, or tap **Share PNG** to send it.
+- **Pay from the same phone:** tap a card, then **Save**, and pick the image in your banking app. The saved picture is not encrypted, so delete it from your gallery afterwards.
+- **Organize:** use **My QR** for your own codes and **Others** for people you pay often, or add your own categories.
+- **Lock:** turn on fingerprint, face or device lock in **Wallet settings → Enable lock**.
+- **Back up:** **Wallet settings → Back up** saves an encrypted file. Keep it and its passphrase safe. Without a backup, losing your device can mean losing your codes.
 
-## Using the wallet
+Always check the recipient in your banking app before you pay. A bank's logo on a card does not prove who owns the code.
 
-- **My QR** holds your personal cards. **Others** keeps codes for people you pay often. Add your own with **New category** when adding or editing a card, or in **Wallet settings → Categories**, where you can also rename and delete them, including Others, and drag them by the handles into the order you want. The tabs, **Keep in** and the widget pop-up follow that order. Deleting one moves its cards to Others, or to My QR if Others is gone. Choose the category before importing, use a name as the note and star frequent contacts. Search, favorites and manual reordering stay within the current category.
-- Use **Edit** to move or delete a card. All categories share one encrypted wallet, one app lock and one backup. Older wallets and exports open under My QR.
+## Android widgets
 
-- Tap **+**, then choose **Gallery** or **Files** and pick a local PNG or JPEG. For multiple distinct codes, select each one you want. Under **Keep in**, choose a section, then pick the bank or **Others**. Check the original image, and add a label or display name if you want them. The original image is kept on this device, so you can check it later from **Edit**. Cards added before version 1.6.0 have none. To read the decoded content later, edit the card and open **Decoded preview**. A duplicate warning lets you cancel or keep a separate copy.
-- Swipe left to throw the top card aside and right to bring it back, or use the arrows. Tap a card showing behind the stack to jump to it. Tap the magnifier for **All cards**, where you can search every code, sort by name or newest, and show only favorites or one category. Opening a code from another category switches to it. The favorites filter and the order stay on for the stack until you clear them or switch category. In **Wallet settings → Reorder**, drag by the handles and save.
-- Tap a card to enlarge it and temporarily raise screen brightness. Close to restore brightness. **Share PNG** verifies the image before handing it to the native share sheet. Choose an installed recipient such as WhatsApp or Telegram. Delivery and any recompression are controlled by the recipient app. Sending a message can require connectivity.
-- To pay from the same phone, tap the card, then **Save**. It puts the same image in your gallery, under Pictures/SimpanQR on Android, so you can pick it from your banking app's scanner. The copy is not encrypted, apps with photo access can see it and your photo backup may upload it. Delete it from the gallery when you are done.
-- **Wallet settings → Enable lock** uses the operating system's biometric or device credential prompt. Lock manually from **Wallet settings → Lock now** or leave the app. Returning from a system file picker may also require authentication.
-- Screenshots work in the app. The task switcher does not show your cards.
-- **Back up** creates a passphrase-encrypted .sqb file. Choose a local destination. **Restore** checks the passphrase and all images before asking to replace the wallet. Keep the passphrase separately. Losing the device key without an export can mean permanent data loss.
+Add **SimpanQR Wide** (4x2) or **SimpanQR Large** (4x4) to your home screen, then choose favorites, a category or individual codes. Swipe up or down to change cards, and tap one to open it.
 
-## Widgets
-
-Android has two home-screen widgets: **SimpanQR Wide** (4x2) and **SimpanQR Large** (4x4). Each shows one card at a time. On Android 16 or later, swipe up or down with a quick flick and the next card slides into place. A swipe slower than about a third of a second can make the home screen pick the widget up instead, as if you touched and held it. On older versions the cards are a stack: swipe down to lift the top card away and up to bring it back. Tap a card to open its QR code full screen in the app. If the app lock is on, you unlock first. There is no iOS widget, because iOS does not allow swiping inside one.
-
-- Drop a widget on the home screen and choose **Favorites**, a category or individual QR codes. If the app lock is on, you unlock first. Leaving without choosing cancels the new widget.
-- Favorites and sections follow later changes to your wallet. Individually chosen codes stay as picked until you change them or delete the cards.
-- To change a widget on Android 12 or later, touch and hold it, then tap the edit button. On older versions, remove it and add it again. Tap an empty widget to choose.
-- **Anyone who sees your home screen can scan the codes in a widget, even while SimpanQR is locked.** Widgets also show each card's bank, notes and display name, so you can tell the codes apart.
+**Anyone who sees your home screen can scan the codes in a widget, even while SimpanQR is locked.**
 
 ## Development
 
-Use Flutter 3.35.7, JDK 17 and an Android SDK. On macOS install Xcode, CocoaPods and the Ruby xcodeproj gem. The repository tracks custom platform files as overlays. Setup generates the remaining standard Flutter platform files in a temporary project and copies only missing files. Run it in a fresh checkout. Build-time downloads are required on a fresh machine.
+You need Flutter 3.35.7, JDK 17 and an Android SDK. In a fresh checkout, run:
 
 ```sh
 bash tool/setup.sh
@@ -45,27 +37,22 @@ flutter test
 flutter build apk --release
 ```
 
-The APK is at `build/app/outputs/flutter-apk/app-release.apk`. [Mobile Actions](https://github.com/danishayman/SimpanQR/actions/workflows/mobile.yml) provides a downloadable **SimpanQR** ZIP on successful Android builds. After version 1.4.0, builds from `main` are signed with one permanent release key by `tool/sign.sh`, so updates install in place. Version 1.4.0 and earlier used temporary keys: back up, uninstall and restore once to move from them. Local, pull request and fork builds still use a development key. Export a backup before switching keys.
+The APK is saved at `build/app/outputs/flutter-apk/app-release.apk`.
 
 ### iOS
 
-1. On a Mac run `bash tool/setup.sh` and `flutter build ios --release --no-codesign` to compile without signing.
-2. Open `ios/Runner.xcworkspace`. Select your team and provision Runner with a unique bundle identifier.
-3. Select a physical device and run Runner. Use Product → Archive for your own signed build. The **Upload to TestFlight** workflow can do the signed build without a Mac once the Apple secrets are set.
+You need a Mac with Xcode, CocoaPods and the Ruby xcodeproj gem.
 
-### App stores
+1. Run `bash tool/setup.sh`, then `flutter build ios --release --no-codesign`.
+2. Open `ios/Runner.xcworkspace`, then select your team and a unique bundle identifier.
+3. Run it on a device, or use Product → Archive for a signed build.
 
-[store/CHECKLIST.md](store/CHECKLIST.md) lists the steps for Google Play and the App Store. The listings, form answers and graphics are in the same folder. The privacy policy, terms and support pages are in [docs](docs/privacy.html), and a short version is in the app under **Wallet settings → About and privacy**. Builds from `main` also provide a signed app bundle for Google Play as **SimpanQR-Play**.
+Without a Mac, the **Upload to TestFlight** workflow can make the signed build once the Apple secrets are set.
 
-## Storage and limits
+### More
 
-- AES-256-GCM protects the vault with a random key in Android encrypted preferences backed by Keystore or the iOS device-only unlocked Keychain. The optional app lock is a UI authentication gate. It does not bind every decryption to biometrics. Unlocked data can remain in process memory. Rooted or compromised devices are outside this threat model.
-- Backup format SQB1 uses a 16-byte random salt, PBKDF2-HMAC-SHA256 (600,000 iterations), a fresh 12-byte nonce and a 16-byte GCM tag. The header is authenticated. Vault writes use a temporary encrypted file and rename.
-- Original images are kept next to the vault, each encrypted with the vault key and bound to its card. They are deleted with the card and are not part of backups.
-- The app lock stays open for up to five minutes while the system's file screens are open for picking or saving a file.
-- The Android vault uses noBackupFilesDir. The iOS vault is excluded from backups. Pickers, OS caches, third-party keyboards, share targets and provider-managed storage have separate privacy policies. Select local files to stay offline.
-- Import accepts still JPEG and PNG files up to 20 MiB and 16 megapixels. Up to 24 detection candidates per pass, 250 entries and a 20 MiB encrypted vault. Use a screenshot for HEIC or unsupported formats. The scanner samples the original module grid and adds a four-module quiet zone. It compares corrected QR data codewords after PNG decoding. Text is only a preview. Unreadable, heavily damaged or unsupported symbols can fail. No special payment validation, expiry refresh, Micro QR or animated-code reconstruction.
-- Android widgets keep copies of only the chosen QR images, with their bank name, logo, colors, notes and display name, in private app storage outside the encrypted vault. They are left out of Android backups and deleted when you remove the widget.
-- Source photos are not placed in the vault. App errors avoid including payloads. The Android release workflow checks the assembled APK for INTERNET permission. Third-party apps invoked through system pickers or sharing may access the network.
+- [Technical details](TECHNICAL.md): encryption, storage, limits and build signing
+- [Store checklist](store/CHECKLIST.md): publishing to Google Play and the App Store
+- [Device tests](DEVICE_TESTS.md): checks that need real hardware
 
-See [device validation](DEVICE_TESTS.md) for checks that need hardware.
+Bank logos are trademarks of their owners. SimpanQR is not affiliated with or endorsed by any of them.
