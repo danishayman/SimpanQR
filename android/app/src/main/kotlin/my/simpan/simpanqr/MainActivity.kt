@@ -124,7 +124,7 @@ open class MainActivity : FlutterFragmentActivity() {
                         val page = call.arguments as String
                         require(page in setOf("privacy","terms","support"))
                         startActivity(Intent(Intent.ACTION_VIEW,
-                            Uri.parse("https://danishayman.github.io/SimpanQR/$page.html")))
+                            Uri.parse("https://simpanqr.danishaiman.com/$page.html")))
                         reply.success(null)
                     }
                     "directory" -> reply.success(noBackupFilesDir.absolutePath)
