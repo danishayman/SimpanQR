@@ -166,7 +166,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
-    expect(find.text('1 of 1 · Favorites'), findsOneWidget);
+    expect(find.text('1 of 1'), findsOneWidget);
+    expect(find.text('1 code · Favorites'), findsOneWidget);
     await tester.tap(find.byTooltip('Clear filter'));
     await tester.pumpAndSettle();
     expect(find.text('3 of 3'), findsOneWidget);

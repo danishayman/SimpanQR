@@ -1131,35 +1131,41 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
     icon: const Icon(Icons.add, size: 30),
   );
 
-  /// Sits in the bottom corner of both views.
-  Widget viewButton() => IconButton(
-    tooltip: listed ? 'Show as cards' : 'Show as list',
-    onPressed: () => view(!listed),
-    icon: Icon(listed ? Icons.style_outlined : Icons.format_list_bulleted),
+  /// The row under the categories, the same in both views.
+  Widget overview(List<CardData> items) => Padding(
+    padding: const EdgeInsets.fromLTRB(20, 0, 8, 0),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(
+            '${items.length == 1 ? '1 code' : '${items.length} codes'}'
+            '${stars ? ' · Favorites' : ''}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+          ),
+        ),
+        if (stars)
+          IconButton(
+            tooltip: 'Clear filter',
+            onPressed: clearFilters,
+            icon: const Icon(Icons.close, size: 20),
+          ),
+        IconButton(
+          tooltip: listed ? 'Show as cards' : 'Show as list',
+          onPressed: () => view(!listed),
+          icon: Icon(
+            listed ? Icons.style_outlined : Icons.format_list_bulleted,
+          ),
+        ),
+      ],
+    ),
   );
 
   Widget rows(BuildContext context, List<CardData> items) => Column(
     children: [
       header(context),
-      if (stars)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 8, 0),
-          child: Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'Favorites',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-                ),
-              ),
-              IconButton(
-                tooltip: 'Clear filter',
-                onPressed: clearFilters,
-                icon: const Icon(Icons.close, size: 20),
-              ),
-            ],
-          ),
-        ),
+      overview(items),
       Expanded(
         child: CardList(
           items,
@@ -1185,29 +1191,8 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
       ),
       const Divider(height: 1),
       Padding(
-        padding: const EdgeInsets.fromLTRB(20, 8, 12, 4),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                items.length == 1 ? '1 code' : '${items.length} codes',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-            addButton(Theme.of(context).colorScheme),
-            Expanded(
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: viewButton(),
-              ),
-            ),
-          ],
-        ),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+        child: addButton(Theme.of(context).colorScheme),
       ),
     ],
   );
@@ -1243,56 +1228,40 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
 
   Widget counter(List<CardData> items, int at) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+      padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
       child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          // As wide as the button on the other side, so the count is centered.
-          const SizedBox(width: 48),
-          Expanded(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                IconButton(
-                  tooltip: 'Previous card',
-                  onPressed:
-                      at == 0
-                          ? null
-                          : () => setState(() => active = items[at - 1].id),
-                  icon: const Icon(Icons.chevron_left),
+          IconButton(
+            tooltip: 'Previous card',
+            onPressed:
+                at == 0
+                    ? null
+                    : () => setState(() => active = items[at - 1].id),
+            icon: const Icon(Icons.chevron_left),
+          ),
+          Flexible(
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                '${at + 1} of ${items.length}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
                 ),
-                Flexible(
-                  child: Semantics(
-                    liveRegion: true,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        '${at + 1} of ${items.length}${stars ? ' · Favorites' : ''}',
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                if (stars)
-                  IconButton(
-                    tooltip: 'Clear filter',
-                    onPressed: clearFilters,
-                    icon: const Icon(Icons.close, size: 20),
-                  ),
-                IconButton(
-                  tooltip: 'Next card',
-                  onPressed:
-                      at == items.length - 1
-                          ? null
-                          : () => setState(() => active = items[at + 1].id),
-                  icon: const Icon(Icons.chevron_right),
-                ),
-              ],
+              ),
             ),
           ),
-          viewButton(),
+          IconButton(
+            tooltip: 'Next card',
+            onPressed:
+                at == items.length - 1
+                    ? null
+                    : () => setState(() => active = items[at + 1].id),
+            icon: const Icon(Icons.chevron_right),
+          ),
         ],
       ),
     );
@@ -1342,11 +1311,12 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
                                       child: SizedBox(
                                         height: max(
                                           box.maxHeight,
-                                          500 + 100 * scale,
+                                          548 + 100 * scale,
                                         ),
                                         child: Column(
                                           children: [
                                             header(context),
+                                            overview(items),
                                             Expanded(
                                               child: CardStack(
                                                 items,

@@ -82,15 +82,19 @@ void main() {
     expect(find.text('20 of 20'), findsOneWidget);
   });
 
-  testWidgets('the button keeps its corner and the count its center', (
+  testWidgets('the button and the count stay put between views', (
     tester,
   ) async {
     await launch(tester, [entry('One'), entry('Two')]);
     final cards = tester.getCenter(find.byTooltip('Show as list'));
+    final tune = tester.getRect(find.byTooltip('Wallet settings'));
+    expect(cards.dx, closeTo(tune.center.dx, 1));
+    expect(cards.dy, greaterThan(tune.bottom), reason: 'on its own row');
+    expect(find.text('2 codes'), findsOneWidget);
     expect(tester.getCenter(find.text('1 of 2')).dx, closeTo(195, 1));
     await press(tester, find.byTooltip('Show as list'));
     final rows = tester.getCenter(find.byTooltip('Show as cards'));
-    expect((cards - rows).distance, lessThan(16));
+    expect((cards - rows).distance, lessThan(1));
     expect(find.text('2 codes'), findsOneWidget);
   });
 
@@ -122,6 +126,7 @@ void main() {
     await press(tester, find.widgetWithText(Pill, 'Favorites'));
     await press(tester, find.byType(BackButton));
     expect(row('One'), findsNothing);
+    expect(find.text('1 code · Favorites'), findsOneWidget);
     await press(tester, find.byTooltip('Clear filter'));
     expect(row('One'), findsOneWidget);
   });
