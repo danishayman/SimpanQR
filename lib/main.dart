@@ -100,22 +100,65 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
   Route<void>? shown;
   bool started = false;
 
-  /// Shows the code that was tapped in a widget, after unlocking if needed.
+  /// Set while images shared from other apps may be left to read.
+  bool waiting = false;
+
+  /// Shows the code that was tapped in a widget, or adds an image shared from
+  /// another app, after unlocking if needed.
   Future<void> follow() async {
     if (!started || authenticating || !hasWidgets) return;
     final String? id;
+    final bool fresh;
     try {
       id = await bridge.invokeMethod<String>('opened');
+      fresh = await bridge.invokeMethod<bool>('arrived') ?? false;
     } catch (_) {
       return;
     }
-    if (id == null) return;
+    // Asks to unlock once. If that is cancelled, the image waits for the next
+    // unlock.
+    if (id == null && !fresh) return;
     tapped = id;
+    if (fresh) waiting = true;
+    final occupied = busy;
     if (locked) {
       await unlock();
     } else {
       reveal();
+      unawaited(receive());
     }
+    if (fresh && occupied && busy && !locked) {
+      notify('Finish this first. The shared QR opens next.', seconds: 4);
+    }
+  }
+
+  /// Adds the shared images one by one, once nothing else is going on. Each
+  /// [task] that ends calls this again, until none are left.
+  Future<void> receive() async {
+    if (!waiting || busy || locked || owner == null) return;
+    await task(() async {
+      final Uint8List? bytes;
+      try {
+        // The other app may have to download it first, or never answer.
+        bytes = await bridge
+            .invokeMethod<Uint8List>('shared')
+            .timeout(const Duration(seconds: 30));
+      } catch (_) {
+        notify(unreadable);
+        return;
+      }
+      if (bytes == null) {
+        waiting = false;
+        return;
+      }
+      await gate?.future;
+      navigator.currentState!.popUntil((route) => route.isFirst);
+      // A shared code is usually someone else's.
+      await addFrom(
+        bytes,
+        sections.firstWhere((s) => s == Section.others, orElse: () => section),
+      );
+    });
   }
 
   void reveal() {
@@ -291,10 +334,13 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
       gate = null;
       reveal();
       unawaited(checkPremium());
+      unawaited(receive());
     } catch (_) {
       notify('Unable to open wallet. Check device security and try again.');
     } finally {
       setState(() => authenticating = false);
+      // Something may have been shared or tapped while the prompt was open.
+      unawaited(follow());
     }
   }
 
@@ -309,6 +355,7 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
       );
     } finally {
       setState(() => busy = false);
+      unawaited(receive());
     }
   }
 
@@ -368,16 +415,24 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
     }
   }
 
+  static const unreadable =
+      'Cannot read that file. Choose a local PNG or JPEG under 20 MiB.';
+
   Future<void> addImage(bool gallery) async {
     if (!await room()) return;
     final Uint8List? bytes;
     try {
       bytes = await pick(gallery);
     } catch (_) {
-      notify('Cannot read that file. Choose a local PNG or JPEG under 20 MiB.');
+      notify(unreadable);
       return;
     }
-    if (bytes == null) return;
+    if (bytes != null) await addFrom(bytes, section);
+  }
+
+  /// Finds the codes in an image and opens the editor for each chosen one,
+  /// starting in the [target] category.
+  Future<void> addFrom(Uint8List bytes, Section target) async {
     final List<SymbolData> found;
     try {
       found = await compute(scan, bytes);
@@ -392,6 +447,9 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
       notify('No readable QR. Try a clearer PNG or JPEG.');
       return;
     }
+    // An image shared from another app has not been checked against the limit.
+    if (!await room()) return;
+    await gate?.future;
     final chosen = <int>{0};
     final free = space;
     if (found.length > 1) {
@@ -407,7 +465,7 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
                     content: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        SourcePhoto(bytes!, height: 200),
+                        SourcePhoto(bytes, height: 200),
                         if (free < found.length)
                           Padding(
                             padding: const EdgeInsets.only(top: 12),
@@ -467,7 +525,7 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
               .firstOrNull;
       final entry = await editor(
         page,
-        CardData(code, '', '', cards.length % inks.length, section: section),
+        CardData(code, '', '', cards.length % inks.length, section: target),
         fresh: true,
         photo: bytes,
         owner: owner ?? '',

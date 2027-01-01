@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:simpanqr/main.dart';
 import 'package:simpanqr/vault/vault.dart';
 import 'package:simpanqr/wallet/choose.dart';
+import 'package:simpanqr/wallet/design.dart';
 import 'package:simpanqr/wallet/premium.dart';
 import 'package:simpanqr/wallet/widgets.dart';
 import 'stack_test.dart' show entry, launch, work;
@@ -79,6 +80,62 @@ void main() {
     await tester.pageBack();
     await work(tester);
     expect(find.text('Gallery'), findsNothing);
+  });
+
+  /// Opens the app with an image shared from another app.
+  Future<void> shared(WidgetTester tester, Map<String, Object?> answers) async {
+    final folder = (await tester.runAsync(Vault.file))!.parent.path;
+    final image = entry('', text: 'from a friend').code.png;
+    final once = <String, Object?>{'arrived': true, 'shared': image};
+    await tester.pumpWidget(const SizedBox());
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      bridge,
+      (call) async =>
+          call.method == 'directory'
+              ? folder
+              : once.remove(call.method) ?? answers[call.method],
+    );
+    await tester.pumpWidget(const Wallet());
+  }
+
+  /// Scanning runs on its own, so this waits for what it opens.
+  Future<void> appears(WidgetTester tester, Finder f) async {
+    for (var i = 0; i < 200 && f.evaluate().isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 40)),
+      );
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    await work(tester);
+    expect(f, findsOneWidget);
+  }
+
+  final editing = find.byType(EditorPage);
+
+  testWidgets('a shared image over the limit needs Premium', (tester) async {
+    await launch(tester, three);
+    await shared(tester, {'price': 'RM4.90', 'buy': 'yes', 'owned': 'no'});
+    await appears(tester, find.byType(PremiumPage));
+    expect(find.textContaining('used the 3 codes'), findsOneWidget);
+    expect(editing, findsNothing);
+    await tester.pageBack();
+    await work(tester);
+    expect(editing, findsNothing);
+    expect((await tester.runAsync(Vault.load))!, hasLength(3));
+
+    await shared(tester, {'price': 'RM4.90', 'buy': 'yes'});
+    await appears(tester, find.byType(PremiumPage));
+    await press(tester, find.text('Get Premium for RM4.90'));
+    await tester.pageBack();
+    // The image was kept, so adding goes on.
+    await appears(tester, editing);
+  });
+
+  testWidgets('a shared image within the limit is free', (tester) async {
+    await launch(tester, three.take(2).toList());
+    await shared(tester, {});
+    await appears(tester, editing);
+    expect(find.byType(PremiumPage), findsNothing);
   });
 
   testWidgets('codes over the limit stay after a refund', (tester) async {

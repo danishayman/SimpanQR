@@ -9,6 +9,7 @@ SimpanQR works offline, with no account, ads or tracking. It never opens a code'
 ## Using the app
 
 - **Add a code:** tap **+**, choose **Gallery** or **Files**, and pick a PNG or JPEG. Then pick a bank, or **Others** for any other code.
+- **Add from WhatsApp (Android):** open the QR picture, tap **Share** and choose **SimpanQR**. It starts in **Others**, and you can pick another category before saving.
 - **Browse:** swipe left for the next card and right to go back. Tap the magnifier to search every card.
 - **Get paid:** tap a card to show it full screen, or tap **Share PNG** to send it.
 - **Pay from the same phone:** tap a card, then **Save**, and pick the image in your banking app. The saved picture is not encrypted, so delete it from your gallery afterwards.
