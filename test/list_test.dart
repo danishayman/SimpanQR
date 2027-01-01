@@ -24,7 +24,7 @@ void main() {
     await work(tester);
   }
 
-  testWidgets('cards come first, and the button only changes them for now', (
+  testWidgets('cards come first, and the button remembers the other view', (
     tester,
   ) async {
     await launch(tester, [entry('One'), entry('Two', section: Section.others)]);
@@ -36,13 +36,13 @@ void main() {
     await press(tester, find.text('Others'));
     expect(row('Two'), findsOneWidget);
     await restart(tester);
-    expect(stack, findsOneWidget);
-    await press(tester, find.byTooltip('Show as list'));
+    expect(list, findsOneWidget);
     await press(tester, find.byTooltip('Show as cards'));
+    await restart(tester);
     expect(stack, findsOneWidget);
   });
 
-  testWidgets('settings decide how the wallet opens', (tester) async {
+  testWidgets('the button and the setting always agree', (tester) async {
     await launch(tester, [entry('One')]);
     await press(tester, find.byTooltip('Wallet settings'));
     Finder pill(String text) => find.widgetWithText(Pill, text);
@@ -51,10 +51,13 @@ void main() {
     expect(tester.widget<Pill>(pill('List')).selected, isTrue);
     await restart(tester);
     expect(list, findsOneWidget);
+    await press(tester, find.byTooltip('Show as cards'));
     await press(tester, find.byTooltip('Wallet settings'));
-    await press(tester, pill('Cards'));
-    await restart(tester);
-    expect(stack, findsOneWidget);
+    expect(tester.widget<Pill>(pill('Cards')).selected, isTrue);
+    await press(tester, pill('List'));
+    await tester.tapAt(const Offset(200, 10));
+    await tester.pumpAndSettle();
+    expect(list, findsOneWidget);
   });
 
   testWidgets('twenty cards scroll, and one tap opens the code', (
@@ -77,6 +80,22 @@ void main() {
     expect(row('Card 20'), findsOneWidget, reason: 'keeps its place');
     await press(tester, find.byTooltip('Show as cards'));
     expect(find.text('20 of 20'), findsOneWidget);
+  });
+
+  testWidgets('the button and the count stay put between views', (
+    tester,
+  ) async {
+    await launch(tester, [entry('One'), entry('Two')]);
+    final cards = tester.getCenter(find.byTooltip('Show as list'));
+    final tune = tester.getRect(find.byTooltip('Wallet settings'));
+    expect(cards.dx, closeTo(tune.center.dx, 1));
+    expect(cards.dy, greaterThan(tune.bottom), reason: 'on its own row');
+    expect(find.text('2 codes'), findsOneWidget);
+    expect(tester.getCenter(find.text('1 of 2')).dx, closeTo(195, 1));
+    await press(tester, find.byTooltip('Show as list'));
+    final rows = tester.getCenter(find.byTooltip('Show as cards'));
+    expect((cards - rows).distance, lessThan(1));
+    expect(find.text('2 codes'), findsOneWidget);
   });
 
   testWidgets('a row can be edited and starred', (tester) async {
@@ -107,6 +126,7 @@ void main() {
     await press(tester, find.widgetWithText(Pill, 'Favorites'));
     await press(tester, find.byType(BackButton));
     expect(row('One'), findsNothing);
+    expect(find.text('1 code · Favorites'), findsOneWidget);
     await press(tester, find.byTooltip('Clear filter'));
     expect(row('One'), findsOneWidget);
   });
@@ -141,6 +161,8 @@ void main() {
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.ensureVisible(find.byTooltip('Show as list'));
     await press(tester, find.byTooltip('Show as list'));
     expect(tester.takeException(), isNull);
     await press(tester, find.byTooltip('Wallet settings'));
