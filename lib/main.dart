@@ -11,6 +11,7 @@ import 'scanner/scan.dart';
 import 'vault/vault.dart';
 import 'wallet/about.dart';
 import 'wallet/banks.dart';
+import 'wallet/card_list.dart';
 import 'wallet/cards_page.dart';
 import 'wallet/choose.dart';
 import 'wallet/design.dart';
@@ -55,6 +56,9 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
       hidden = false,
       ready = false;
   ThemeMode mode = ThemeMode.system;
+
+  /// Whether home shows rows instead of the stack, now and when it opens.
+  bool listed = false, startListed = false;
   String? active;
   Section section = Section.mine;
   List<Section> sections = Section.fixed;
@@ -259,6 +263,8 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
         mode =
             ThemeMode.values.where((m) => m.name == choice).firstOrNull ??
             ThemeMode.system;
+        startListed = await Vault.storage.read(key: 'view') == 'list';
+        listed = startListed;
       }
       if (protected && (initial || !await authenticate())) return;
       if (!ready) {
@@ -851,6 +857,7 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
     } else {
       switchSection(card.section, focus: card.id);
     }
+    present(card);
   }
 
   Future<void> sheet(String title, List<Widget> Function(BuildContext) rows) =>
@@ -935,6 +942,32 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
               ]),
         ),
       ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(4, 0, 4, 8),
+              child: Text('Open wallet as', style: TextStyle(fontSize: 15)),
+            ),
+            StatefulBuilder(
+              builder:
+                  (_, refresh) => Track([
+                    for (final rows in [false, true])
+                      Pill(rows ? 'List' : 'Cards', rows == startListed, () {
+                        setState(() => listed = startListed = rows);
+                        refresh(() {});
+                        Vault.storage.write(
+                          key: 'view',
+                          value: rows ? 'list' : 'cards',
+                        );
+                      }),
+                  ]),
+            ),
+          ],
+        ),
+      ),
       row(
         ctx,
         Icons.badge_outlined,
@@ -1004,6 +1037,14 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
             ),
           ),
         ),
+        if (cards.isNotEmpty)
+          IconButton(
+            tooltip: listed ? 'Show as cards' : 'Show as list',
+            onPressed: () => setState(() => listed = !listed),
+            icon: Icon(
+              listed ? Icons.style_outlined : Icons.format_list_bulleted,
+            ),
+          ),
         if (cards.isNotEmpty)
           IconButton(
             tooltip: 'Search all cards',
@@ -1087,6 +1128,74 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
 
   void clearFilters() => setState(() => stars = false);
 
+  Widget addButton(ColorScheme scheme) => IconButton(
+    tooltip: 'Add a QR code',
+    style: IconButton.styleFrom(
+      fixedSize: const Size.square(64),
+      backgroundColor: scheme.primary,
+      foregroundColor: scheme.onPrimary,
+    ),
+    onPressed: addSheet,
+    icon: const Icon(Icons.add, size: 30),
+  );
+
+  Widget rows(BuildContext context, List<CardData> items) => Column(
+    children: [
+      header(context),
+      if (stars)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 8, 0),
+          child: Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Favorites',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Clear filter',
+                onPressed: clearFilters,
+                icon: const Icon(Icons.close, size: 20),
+              ),
+            ],
+          ),
+        ),
+      Expanded(
+        child: Stack(
+          alignment: Alignment.bottomCenter,
+          children: [
+            CardList(
+              items,
+              // Each category starts at its own top.
+              key: ValueKey(section.id),
+              current: active,
+              onOpen: (c) {
+                setState(() => active = c.id);
+                present(c);
+              },
+              onAction: (c, action) {
+                setState(() => active = c.id);
+                switch (action) {
+                  case 'Edit':
+                    task(() => edit(c));
+                  case 'Share':
+                    task(() => share(c));
+                  case 'Favorite':
+                    star(c);
+                }
+              },
+            ),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 20),
+              child: addButton(Theme.of(context).colorScheme),
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
+
   /// Add stays in the middle, with equal buttons on both sides.
   Widget actions(BuildContext context, CardData current) {
     final scheme = Theme.of(context).colorScheme;
@@ -1109,16 +1218,7 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
         spacing: 12,
         children: [
           side('Share', Icons.ios_share, () => task(() => share(current))),
-          IconButton(
-            tooltip: 'Add a QR code',
-            style: IconButton.styleFrom(
-              fixedSize: const Size.square(64),
-              backgroundColor: scheme.primary,
-              foregroundColor: scheme.onPrimary,
-            ),
-            onPressed: addSheet,
-            icon: const Icon(Icons.add, size: 30),
-          ),
+          addButton(scheme),
           side('Edit', Icons.edit_outlined, () => task(() => edit(current))),
         ],
       ),
@@ -1187,7 +1287,7 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
           duration: Duration(milliseconds: calm(context) ? 0 : 450),
           curve: Curves.easeOut,
           color:
-              current == null
+              current == null || listed
                   ? theme.colorScheme.surface
                   : wash(styleFor(current), theme.brightness),
           child: SafeArea(
@@ -1206,6 +1306,8 @@ class _WalletState extends State<Wallet> with WidgetsBindingObserver {
                                   Expanded(child: empty()),
                                 ],
                               )
+                              : listed
+                              ? rows(context, items)
                               : LayoutBuilder(
                                 // Short or landscape screens scroll instead of
                                 // shrinking the QR below a scannable size.
