@@ -1,6 +1,6 @@
 # Google Play form answers
 
-Play Console sometimes renames or adds questions. Answer from what the app does, not only from this file. These answers match version 1.7.3.
+Play Console sometimes renames or adds questions. Answer from what the app does, not only from this file. These answers match version 1.8.0.
 
 | Form | Answer |
 | --- | --- |
