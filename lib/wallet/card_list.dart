@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
 import '../vault/vault.dart';
 import 'banks.dart';
@@ -28,6 +29,7 @@ class CardList extends StatefulWidget {
 
 class _CardListState extends State<CardList> {
   final scroll = ScrollController();
+  static const edge = 4.0;
   double extent = 68;
 
   @override
@@ -37,7 +39,12 @@ class _CardListState extends State<CardList> {
     if (at < 0 || old.items.any((c) => c.id == widget.current)) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !scroll.hasClients) return;
-      final to = (at * extent).clamp(0.0, scroll.position.maxScrollExtent);
+      // The position may not know about the new row yet.
+      final end =
+          widget.items.length * extent +
+          2 * edge -
+          scroll.position.viewportDimension;
+      final to = min(at * extent, max(0.0, end));
       if (calm(context)) {
         scroll.jumpTo(to);
       } else {
@@ -62,8 +69,7 @@ class _CardListState extends State<CardList> {
     extent = 68 * scale.clamp(1.0, 2.5);
     return ListView.builder(
       controller: scroll,
-      // The last row can scroll clear of the add button.
-      padding: const EdgeInsets.only(top: 4, bottom: 104),
+      padding: const EdgeInsets.symmetric(vertical: edge),
       itemExtent: extent,
       itemCount: widget.items.length,
       itemBuilder: (_, i) => row(widget.items[i]),
