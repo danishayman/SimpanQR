@@ -35,6 +35,7 @@ Graphics in this folder: `icon-512.png`, `feature-1024x500.png` and `phone/`.
 
     QUICK TO USE
     • Home screen widgets that show the codes you choose
+    • Add a QR code straight from WhatsApp or your gallery with Share
     • Share a clean QR image, or save it to your gallery to use on the same phone
     • Light and dark themes
 

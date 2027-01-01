@@ -112,8 +112,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Unlock SimpanQR'), findsOneWidget);
     expect(find.text('Gallery'), findsNothing);
-    // Asking whether a widget was tapped gives nothing away.
-    expect(calls, everyElement('opened'));
+    // Asking whether a widget was tapped or an image shared gives nothing away.
+    expect(calls, everyElement(isIn(['opened', 'arrived'])));
   });
   testWidgets('narrow card at double font size has labeled controls', (
     tester,
