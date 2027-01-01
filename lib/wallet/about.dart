@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../vault/vault.dart' show bridge;
 
 /// Matches pubspec.yaml. A test fails when they differ.
-const version = '1.8.0';
+const version = '1.9.0';
 const site = 'simpanqr.danishaiman.com';
 
 /// The app cannot go online, so what matters is readable here. The full pages

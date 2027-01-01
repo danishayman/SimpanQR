@@ -324,6 +324,7 @@ void main() {
     await tester.pumpAndSettle();
     shows(['Aina']);
     await press(card('Aina'));
+    await press(find.byTooltip('Close'));
     expect(find.byType(CardsPage), findsNothing);
     expect(find.bySemanticsLabel('QR for Aina'), findsOneWidget);
     expect(find.text('1 of 1'), findsOneWidget);
@@ -336,6 +337,8 @@ void main() {
     await tester.tap(find.byTooltip('Search all cards'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Lunch'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel('QR for Lunch'), findsOneWidget);
   });
