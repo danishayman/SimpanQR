@@ -32,6 +32,12 @@ class Choose : MainActivity() {
                     reply.success(null)
                     finish()
                 }
+                "premium" -> {
+                    // Too short for a card id. The app shows Premium instead of a card.
+                    startActivity(open(this).putExtra("card","premium"))
+                    reply.success(null)
+                    finish()
+                }
                 else -> reply.notImplemented()
             }
         }

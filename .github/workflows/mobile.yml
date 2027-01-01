@@ -61,7 +61,8 @@ jobs:
           apk=build/app/outputs/flutter-apk/app-release.apk
           aapt=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)
           "$aapt" dump permissions "$apk" | tee permissions.txt
-          if grep -q 'android.permission.INTERNET' permissions.txt; then exit 1; fi
+          if grep -qE 'android.permission.(INTERNET|ACCESS_NETWORK_STATE)' permissions.txt; then exit 1; fi
+          grep -q 'com.android.vending.BILLING' permissions.txt
           # Google Play refuses new apps and updates below this.
           target=$("$aapt" dump badging "$apk" | sed -n "s/^targetSdkVersion:'\([0-9]*\)'.*/\1/p")
           test "$target" -ge 36

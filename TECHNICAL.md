@@ -13,6 +13,11 @@ For developers and anyone checking how SimpanQR stores data. Start with the [REA
 - Android widgets keep copies of only the chosen QR images, with their bank name, logo, colors, notes and display name, in private app storage outside the encrypted vault. They are left out of Android backups and deleted when you remove the widget.
 - Source photos are not placed in the vault. App errors avoid including payloads. The Android release workflow checks the assembled APK for INTERNET permission. Third-party apps invoked through system pickers or sharing may access the network.
 
+## Premium
+
+- The product in Play Console is a one-time product with the ID `premium`. The price is set there, and the app shows what Google Play returns.
+- `Shop.kt` talks to the Google Play app, which does everything online. SimpanQR keeps no internet permission, and the billing library's own usage reporting is removed in the manifest. Google Play may refuse to sell to a copy that was not installed from it, such as a build from GitHub.
+
 ## Build signing
 
 After version 1.4.0, builds from `main` are signed with one permanent release key by `tool/sign.sh`, so updates install in place. Version 1.4.0 and earlier used temporary keys: back up, uninstall and restore once to move from them. Local, pull request and fork builds still use a development key. Export a backup before switching keys.

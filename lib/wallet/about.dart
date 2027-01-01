@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../vault/vault.dart' show bridge;
 
 /// Matches pubspec.yaml. A test fails when they differ.
-const version = '1.9.1';
+const version = '1.10.0';
 const site = 'simpanqr.danishaiman.com';
 
 /// The app cannot go online, so what matters is readable here. The full pages
@@ -24,6 +24,10 @@ const _parts = [
   (
     'Widgets on Android',
     'A home screen widget shows the codes you chose to anyone who sees your screen, even while SimpanQR is locked. Remove the widget to delete its copies.',
+  ),
+  (
+    'Premium on Android',
+    'Google Play takes the payment, and SimpanQR asks the Google Play app on your device whether you own Premium. It never sees your payment details. The answer is kept on this device.',
   ),
   (
     'Deleting your data',

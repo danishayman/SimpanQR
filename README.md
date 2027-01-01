@@ -21,9 +21,15 @@ Always check the recipient in your banking app before you pay. A bank's logo on 
 
 ## Android widgets
 
-Add **SimpanQR Wide** (4x2) or **SimpanQR Large** (4x4) to your home screen, then choose favorites, a category or individual codes. Swipe up or down to change cards, and tap one to open it.
+Add **SimpanQR Wide** (4x2) or **SimpanQR Large** (4x4) to your home screen, then choose a code. With Premium, you can also choose favorites, a category or several codes. Swipe up or down to change cards, and tap one to open it.
 
 **Anyone who sees your home screen can scan the codes in a widget, even while SimpanQR is locked.**
+
+## Free and Premium
+
+The Android version saves 3 codes for free and has one widget that shows one code. Premium is a one-time purchase through Google Play for up to 250 codes and any number of widgets, each showing favorites, a category or several codes. App lock, backup, restore and sharing are free. The iOS version has no purchase and no code limit.
+
+Limits only stop you from adding more. Codes and widgets you already have keep working, also after restoring a larger backup or a refund.
 
 ## Development
 
