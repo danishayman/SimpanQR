@@ -151,6 +151,9 @@ void main() {
     expect(find.text('Snacks'), findsNothing);
     await tester.tap(find.text('Rent'));
     await tester.pumpAndSettle();
+    expect(find.byType(Presentation), findsOneWidget);
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
     expect(find.text('2 of 3'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Search all cards'));
@@ -160,6 +163,8 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, 'Favorites'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Snacks'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
     expect(find.text('1 of 1 · Favorites'), findsOneWidget);
     await tester.tap(find.byTooltip('Clear filter'));

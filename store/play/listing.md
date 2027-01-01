@@ -31,6 +31,7 @@ Graphics in this folder: `icon-512.png`, `feature-1024x500.png` and `phone/`.
     EASY TO ORGANIZE
     • Keep your own codes in My QR and other people's in Others
     • Make your own categories and put them in any order
+    • Swipe through your cards, or switch to a list and tap
     • Search, sort and star favorites
 
     QUICK TO USE

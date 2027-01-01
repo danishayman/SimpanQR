@@ -71,6 +71,16 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('the list view has the same limit', (tester) async {
+    await launch(tester, three);
+    await press(tester, find.byTooltip('Show as list'));
+    await press(tester, add);
+    expect(find.byType(PremiumPage), findsOneWidget);
+    await tester.pageBack();
+    await work(tester);
+    expect(find.text('Gallery'), findsNothing);
+  });
+
   testWidgets('leaving the Premium page adds nothing', (tester) async {
     await launch(tester, three);
     await press(tester, add);
